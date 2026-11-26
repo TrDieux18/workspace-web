@@ -1,6 +1,6 @@
-# CRM Frontend v2
+# Frontend
 
-Giao diện web thế hệ mới cho hệ thống CRM quản lý công việc, học kỳ và tài liệu, xây dựng trên **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS v4** và **shadcn/ui (Base UI)**, kết nối tới `api-gateway` thông qua lớp BFF Proxy tích hợp.
+Giao diện web thế hệ mới cho hệ thống quản lý công việc, học kỳ và tài liệu, xây dựng trên **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS v4** và **shadcn/ui (Base UI)**, kết nối tới `api-gateway` thông qua lớp BFF Proxy tích hợp.
 
 ## Công nghệ sử dụng
 
