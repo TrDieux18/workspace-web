@@ -1,0 +1,165 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { apiClient } from "@/lib/api-client";
+import { BellIcon, CheckCheckIcon, ClockIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  message?: string | null;
+  type: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export function NotificationBell() {
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const data = await apiClient.get<{
+        items: NotificationItem[];
+        unreadCount: number;
+      }>("/notifications");
+      setNotifications(data?.items || []);
+      setUnreadCount(data?.unreadCount || 0);
+    } catch {
+      // Ignored
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 60000); // 1 min poll
+    return () => clearInterval(interval);
+  }, [fetchNotifications]);
+
+  const handleMarkAsRead = async (id: string) => {
+    try {
+      await apiClient.patch(`/notifications/${id}/read`);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch {
+      // Ignored
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    try {
+      await apiClient.patch("/notifications/read-all");
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+    } catch {
+      // Ignored
+    }
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="relative text-muted-foreground hover:text-foreground size-8"
+          />
+        }
+      >
+        <BellIcon className="size-4" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-xs animate-in zoom-in">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-80 p-0 shadow-xl rounded-2xl overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-sm">Thông báo</span>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                {unreadCount} mới
+              </span>
+            )}
+          </div>
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={handleMarkAllAsRead}
+              className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+            >
+              <CheckCheckIcon className="size-3.5" />
+              <span>Đã đọc tất cả</span>
+            </button>
+          )}
+        </div>
+
+        <div className="max-h-80 overflow-y-auto divide-y divide-border/40">
+          {notifications.length > 0 ? (
+            notifications.map((n) => (
+              <div
+                key={n.id}
+                onClick={() => !n.isRead && handleMarkAsRead(n.id)}
+                className={cn(
+                  "flex items-start gap-3 p-3.5 hover:bg-muted/40 transition-colors cursor-pointer",
+                  !n.isRead && "bg-primary/5"
+                )}
+              >
+                <div
+                  className={cn(
+                    "size-2 rounded-full mt-1.5 shrink-0",
+                    !n.isRead ? "bg-primary" : "bg-transparent"
+                  )}
+                />
+                <div className="flex-1 space-y-1">
+                  <h5 className="text-xs font-semibold text-foreground leading-snug">
+                    {n.title}
+                  </h5>
+                  {n.message && (
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">
+                      {n.message}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground/80 pt-0.5">
+                    <ClockIcon className="size-2.5" />
+                    <span>
+                      {new Date(n.createdAt).toLocaleTimeString("vi-VN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        day: "2-digit",
+                        month: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="p-8 text-center text-xs text-muted-foreground">
+              Không có thông báo mới nào
+            </div>
+          )}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

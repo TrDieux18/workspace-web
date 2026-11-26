@@ -1,0 +1,69 @@
+import type { Metadata } from 'next';
+import { Inter, Geist } from 'next/font/google';
+import './globals.css';
+import { cn } from "@/lib/utils";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/contexts/auth-context";
+import { WorkspaceProvider } from "@/contexts/workspace-context";
+import { ThemeProvider } from "@/contexts/theme-context";
+import { I18nProvider } from "@/contexts/i18n-context";
+
+const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: 'ClickUp Clone — Modern Project Management',
+  description: 'Productivity workspace for managing projects, tasks, teams, and workflows',
+};
+
+const themeInitScript = `
+  (function() {
+    try {
+      var saved = localStorage.getItem('clickup_theme');
+      var isDark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      var savedLocale = localStorage.getItem('clickup_locale');
+      if (savedLocale) {
+        document.documentElement.lang = savedLocale;
+      }
+    } catch (e) {}
+  })();
+`;
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      className={cn("h-full", "antialiased", inter.variable, "font-sans", geist.variable)}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full bg-background text-foreground font-sans selection:bg-purple-600 selection:text-white transition-colors duration-150">
+        <ThemeProvider>
+          <I18nProvider>
+            <AuthProvider>
+              <WorkspaceProvider>
+                <TooltipProvider>{children}</TooltipProvider>
+              </WorkspaceProvider>
+            </AuthProvider>
+          </I18nProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
