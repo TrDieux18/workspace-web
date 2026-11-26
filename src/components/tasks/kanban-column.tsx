@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Stage } from "@/contexts/workspace-context";
+import { Stage, WorkspaceViewSetting } from "@/contexts/workspace-context";
 import { Activity } from "@/types/activity";
 import { TaskCard } from "./task-card";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   PlusIcon,
-  XIcon,
   MoreHorizontalIcon,
   Edit2Icon,
   Trash2Icon,
   PaletteIcon,
-  CheckIcon,
   Loader2Icon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,16 +33,18 @@ interface KanbanColumnProps {
   onUpdateStage?: (stageId: string, data: { title?: string; color?: string }) => Promise<void>;
   onDeleteStage?: (stageId: string) => Promise<void>;
   draggingActivityId?: string | null;
+  viewSettings?: WorkspaceViewSetting | null;
+  nowMs?: number;
 }
 
 const PRESET_COLORS = [
-  "#64748B", // Slate
-  "#3B82F6", // Blue
-  "#8B5CF6", // Purple
-  "#EC4899", // Pink
-  "#F59E0B", // Amber
-  "#10B981", // Emerald
-  "#06B6D4", // Cyan
+  "#64748B",
+  "#3B82F6",
+  "#8B5CF6",
+  "#EC4899",
+  "#F59E0B",
+  "#10B981",
+  "#06B6D4",
 ];
 
 export function KanbanColumn({
@@ -56,6 +56,8 @@ export function KanbanColumn({
   onUpdateStage,
   onDeleteStage,
   draggingActivityId,
+  viewSettings,
+  nowMs = 0,
 }: KanbanColumnProps) {
   const { t } = useI18n();
   const [isDragOver, setIsDragOver] = useState(false);
@@ -63,7 +65,6 @@ export function KanbanColumn({
   const [taskName, setTaskName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Editing stage
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState(stage.title);
 
@@ -135,7 +136,6 @@ export function KanbanColumn({
           : "border-border/60"
       )}
     >
-      {/* Column Header */}
       <div className="flex items-center justify-between pb-3 px-1">
         <div className="flex items-center gap-2 flex-1 mr-2 min-w-0">
           <span
@@ -198,7 +198,6 @@ export function KanbanColumn({
 
               <DropdownMenuSeparator />
 
-              {/* Color picker */}
               <div className="p-2 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-muted-foreground text-[11px] font-medium">
                   <PaletteIcon className="size-3" />
@@ -237,7 +236,6 @@ export function KanbanColumn({
         </div>
       </div>
 
-      {/* Task Cards List */}
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto pr-0.5">
         {activities.map((activity) => (
           <TaskCard
@@ -245,6 +243,8 @@ export function KanbanColumn({
             activity={activity}
             onClick={onTaskClick}
             isDragging={draggingActivityId === activity.id}
+            viewSettings={viewSettings}
+            nowMs={nowMs}
           />
         ))}
 
@@ -254,7 +254,6 @@ export function KanbanColumn({
           </div>
         )}
 
-        {/* Quick Add Input */}
         {isAddingTask && (
           <form
             onSubmit={handleQuickAdd}
@@ -303,7 +302,6 @@ export function KanbanColumn({
         )}
       </div>
 
-      {/* Footer Quick Add Button */}
       {!isAddingTask && (
         <button
           onClick={() => setIsAddingTask(true)}

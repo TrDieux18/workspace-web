@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useI18n } from "@/contexts/i18n-context";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   HomeIcon,
   InboxIcon,
@@ -23,12 +24,14 @@ import {
   BarChart3Icon,
   LayoutDashboardIcon,
   FolderOpenIcon,
+  CalendarCheck2Icon,
 } from "lucide-react";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const { t } = useI18n();
+  const { isAdmin, isSuperAdmin } = usePermissions();
 
   const currentUser = user
     ? {
@@ -41,6 +44,41 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         email: "user@example.com",
         avatar: "",
       };
+
+  const adminItems = [
+    ...(isAdmin
+      ? [
+          {
+            title: t("nav.users"),
+            url: "/dashboard/users",
+          },
+          {
+            title: t("nav.semesters"),
+            url: "/dashboard/semesters",
+          },
+        ]
+      : []),
+    ...(isSuperAdmin
+      ? [
+          {
+            title: t("nav.tenants"),
+            url: "/dashboard/tenants",
+          },
+        ]
+      : []),
+    {
+      title: t("nav.members"),
+      url: "/dashboard/members",
+    },
+    {
+      title: t("nav.stages"),
+      url: "/dashboard/stages",
+    },
+    {
+      title: t("nav.settings"),
+      url: "/dashboard/settings",
+    },
+  ];
 
   const navMain = [
     {
@@ -62,6 +100,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: t("nav.docs"),
       url: "/dashboard/docs",
       icon: <FileTextIcon className="size-4" />,
+    },
+    {
+      title: t("nav.examSchedules"),
+      url: "/dashboard/exam-schedules",
+      icon: <CalendarCheck2Icon className="size-4" />,
     },
     {
       title: t("nav.reports"),
@@ -97,42 +140,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       url: "#",
       icon: <FolderOpenIcon className="size-4" />,
       isActive: false,
-      items: [
-        {
-          title: t("nav.users"),
-          url: "/dashboard/users",
-        },
-        {
-          title: t("nav.semesters"),
-          url: "/dashboard/semesters",
-        },
-        {
-          title: t("nav.members"),
-          url: "/dashboard/members",
-        },
-        {
-          title: t("nav.stages"),
-          url: "/dashboard/stages",
-        },
-        {
-          title: t("nav.settings"),
-          url: "/dashboard/settings",
-        },
-      ],
+      items: adminItems,
     },
   ];
 
-  // Danh sách các cột/stages trong workspace hiện tại làm sub-projects
-  const stageProjects = currentWorkspace?.stages?.map((stage) => ({
-    name: stage.title,
-    url: `/dashboard?view=board&stageId=${stage.id}`,
-    icon: (
-      <span
-        className="size-2 rounded-full inline-block mr-1"
-        style={{ backgroundColor: stage.color || "#3B82F6" }}
-      />
-    ),
-  })) || [];
+  const stageProjects =
+    currentWorkspace?.stages?.map((stage) => ({
+      name: stage.title,
+      url: `/dashboard?view=board&stageId=${stage.id}`,
+      icon: (
+        <span
+          className="size-2 rounded-full inline-block mr-1"
+          style={{ backgroundColor: stage.color || "#3B82F6" }}
+        />
+      ),
+    })) || [];
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -141,9 +163,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={navMain} />
-        {stageProjects.length > 0 && (
-          <NavProjects projects={stageProjects} />
-        )}
+        {stageProjects.length > 0 && <NavProjects projects={stageProjects} />}
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={currentUser} />

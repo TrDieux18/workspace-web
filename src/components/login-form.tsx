@@ -31,7 +31,12 @@ export function LoginForm({
     setError(null);
 
     try {
-      await login({ email, password });
+      const params =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const redirectTo = params?.get("redirect") || undefined;
+      await login({ email, password }, redirectTo);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
     } finally {

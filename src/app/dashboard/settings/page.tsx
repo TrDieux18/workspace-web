@@ -3,17 +3,16 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useWorkspace } from "@/contexts/workspace-context";
+import { useAuth } from "@/contexts/auth-context";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api-client";
 import { useI18n } from "@/contexts/i18n-context";
+import { NotificationPreferencesCard } from "@/components/notification-preferences-card";
 import {
   SettingsIcon,
   SaveIcon,
@@ -21,25 +20,45 @@ import {
   Trash2Icon,
   Loader2Icon,
   CheckIcon,
+  ImageIcon,
+  CopyIcon,
+  RefreshCwIcon,
+  LogOutIcon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function WorkspaceSettingsPage() {
   const router = useRouter();
-  const { currentWorkspace, refreshWorkspaces, setCurrentWorkspace, isLoading: isWsLoading } = useWorkspace();
+  const { user } = useAuth();
+  const {
+    currentWorkspace,
+    refreshWorkspaces,
+    setCurrentWorkspace,
+    isLoading: isWsLoading,
+  } = useWorkspace();
   const { t } = useI18n();
+
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private">("private");
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+
+  const isOwner = Boolean(currentWorkspace && user?.id === currentWorkspace.ownerId);
 
   useEffect(() => {
-    if (currentWorkspace) {
+    if (!currentWorkspace) return;
+    const syncFrame = requestAnimationFrame(() => {
       setName(currentWorkspace.name);
       setDescription(currentWorkspace.description || "");
       setVisibility(currentWorkspace.visibility || "private");
-    }
+    });
+    return () => cancelAnimationFrame(syncFrame);
   }, [currentWorkspace]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -60,6 +79,78 @@ export default function WorkspaceSettingsPage() {
       console.error("Lỗi khi cập nhật workspace:", err);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !currentWorkspace?.id) return;
+
+    setAvatarError(null);
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Vui lòng chọn tệp hình ảnh.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError("Dung lượng ảnh tối đa 5MB.");
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      await apiClient.upload(`/workspaces/${currentWorkspace.id}/avatar`, formData, "PATCH");
+      await refreshWorkspaces();
+    } catch (err: unknown) {
+      setAvatarError(
+        err instanceof Error ? err.message : "Không thể tải lên ảnh đại diện"
+      );
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const inviteUrl =
+    typeof window !== "undefined" && currentWorkspace?.inviteCode
+      ? `${window.location.origin}/invite-members/${currentWorkspace.inviteCode}`
+      : "";
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    await navigator.clipboard.writeText(inviteUrl);
+    setCopiedInvite(true);
+    setTimeout(() => setCopiedInvite(false), 2000);
+  };
+
+  const handleRegenerateInvite = async () => {
+    if (!currentWorkspace?.id) return;
+    setIsRegenerating(true);
+    try {
+      await apiClient.post(
+        `/workspaces/${currentWorkspace.id}/regenerate-invite-code`
+      );
+      await refreshWorkspaces();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
+  const handleLeaveWorkspace = async () => {
+    if (!currentWorkspace?.id) return;
+    if (!confirm(`Bạn có chắc muốn rời khỏi workspace "${currentWorkspace.name}"?`)) {
+      return;
+    }
+    try {
+      await apiClient.post(`/workspaces/${currentWorkspace.id}/leave`);
+      setCurrentWorkspace(null);
+      await refreshWorkspaces();
+      router.push("/dashboard");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Không thể rời khỏi workspace");
     }
   };
 
@@ -105,7 +196,6 @@ export default function WorkspaceSettingsPage() {
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        {/* Responsive Dashboard Header */}
         <DashboardHeader
           breadcrumbs={[
             { label: currentWorkspace?.name || "Workspace", href: "/dashboard" },
@@ -113,8 +203,7 @@ export default function WorkspaceSettingsPage() {
           ]}
         />
 
-        <div className="flex flex-1 flex-col gap-8 p-4 md:p-6 max-w-4xl mx-auto w-full overflow-y-auto">
-          {/* Header */}
+        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6 max-w-4xl mx-auto w-full overflow-y-auto">
           <div className="flex items-center gap-3">
             <div className="flex size-12 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 shrink-0">
               <SettingsIcon className="size-6" />
@@ -127,6 +216,48 @@ export default function WorkspaceSettingsPage() {
                 {t("settings.subtitle")} ({currentWorkspace?.name})
               </p>
             </div>
+          </div>
+
+          {/* Workspace Avatar Upload */}
+          <div className="rounded-2xl border bg-card p-4 md:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              {currentWorkspace?.avatars ? (
+                <img
+                  src={currentWorkspace.avatars}
+                  alt={currentWorkspace.name}
+                  className="size-16 rounded-2xl object-cover border"
+                />
+              ) : (
+                <div className="flex size-16 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-600 font-bold text-xl border">
+                  {(currentWorkspace?.name || "W").slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div>
+                <h3 className="text-sm font-bold">Ảnh đại diện Workspace</h3>
+                <p className="text-xs text-muted-foreground">
+                  PNG/JPG/WEBP tối đa 5MB, lưu trên Cloudinary.
+                </p>
+                {avatarError && (
+                  <p className="text-xs text-destructive mt-1">{avatarError}</p>
+                )}
+              </div>
+            </div>
+
+            <label className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted cursor-pointer shrink-0">
+              {isUploadingAvatar ? (
+                <Loader2Icon className="size-4 animate-spin" />
+              ) : (
+                <ImageIcon className="size-4 text-purple-600" />
+              )}
+              <span>Đổi ảnh</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarChange}
+                disabled={isUploadingAvatar}
+                className="hidden"
+              />
+            </label>
           </div>
 
           {/* Form General Settings */}
@@ -167,7 +298,9 @@ export default function WorkspaceSettingsPage() {
               <select
                 id="ws-vis"
                 value={visibility}
-                onChange={(e) => setVisibility(e.target.value as any)}
+                onChange={(e) =>
+                  setVisibility(e.target.value as "public" | "private")
+                }
                 disabled={isSaving}
                 className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
               >
@@ -194,6 +327,44 @@ export default function WorkspaceSettingsPage() {
             </div>
           </form>
 
+          {/* Notification & Email Preferences */}
+          <NotificationPreferencesCard />
+
+          {/* Shareable Invite Link */}
+          <div className="rounded-2xl border bg-card p-4 md:p-6 shadow-xs space-y-3">
+            <h3 className="text-base font-bold">Liên kết mời thành viên</h3>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input readOnly value={inviteUrl} className="text-xs font-mono" />
+              <div className="flex gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCopyInvite}
+                  className="gap-1.5 text-xs"
+                >
+                  {copiedInvite ? (
+                    <CheckIcon className="size-3.5 text-emerald-600" />
+                  ) : (
+                    <CopyIcon className="size-3.5" />
+                  )}
+                  {copiedInvite ? "Đã chép" : "Sao chép"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isRegenerating}
+                  onClick={handleRegenerateInvite}
+                  className="gap-1.5 text-xs"
+                >
+                  <RefreshCwIcon
+                    className={cn("size-3.5", isRegenerating && "animate-spin")}
+                  />
+                  Tạo mã mới
+                </Button>
+              </div>
+            </div>
+          </div>
+
           {/* Danger Zone */}
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 md:p-6 shadow-xs space-y-4">
             <div className="flex items-center gap-2.5 text-destructive font-bold text-base">
@@ -201,23 +372,38 @@ export default function WorkspaceSettingsPage() {
               <span>{t("settings.dangerZone")}</span>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              {t("settings.deleteDesc")}
+              {isOwner
+                ? t("settings.deleteDesc")
+                : "Bạn có thể rời khỏi workspace này nếu không còn tham gia làm việc."}
             </p>
-            <div className="pt-2">
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleDeleteWorkspace}
-                disabled={isDeleting}
-                className="gap-2 shadow-xs"
-              >
-                {isDeleting ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : (
-                  <Trash2Icon className="size-4" />
-                )}
-                <span>{t("settings.deleteWorkspace")}</span>
-              </Button>
+            <div className="pt-2 flex flex-wrap gap-3">
+              {!isOwner && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={handleLeaveWorkspace}
+                  className="gap-2 shadow-xs"
+                >
+                  <LogOutIcon className="size-4" />
+                  <span>Rời khỏi Workspace</span>
+                </Button>
+              )}
+              {isOwner && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={handleDeleteWorkspace}
+                  disabled={isDeleting}
+                  className="gap-2 shadow-xs"
+                >
+                  {isDeleting ? (
+                    <Loader2Icon className="size-4 animate-spin" />
+                  ) : (
+                    <Trash2Icon className="size-4" />
+                  )}
+                  <span>{t("settings.deleteWorkspace")}</span>
+                </Button>
+              )}
             </div>
           </div>
         </div>

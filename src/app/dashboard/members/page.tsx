@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useWorkspace, WorkspaceMember } from "@/contexts/workspace-context";
+import { useAuth } from "@/contexts/auth-context";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,50 +23,136 @@ import { useI18n } from "@/contexts/i18n-context";
 import {
   UsersIcon,
   UserPlusIcon,
-  ShieldCheckIcon,
   Trash2Icon,
   MailIcon,
   Loader2Icon,
-  AlertTriangleIcon,
+  Share2Icon,
+  CopyIcon,
+  CheckIcon,
+  RefreshCwIcon,
+  CrownIcon,
+  LogOutIcon,
+  UserCheckIcon,
+  UserXIcon,
+  SearchIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+interface PersonalInvitation {
+  id: string;
+  workspaceId: string;
+  role: string;
+  workspace: {
+    id: string;
+    name: string;
+    description?: string | null;
+    owner?: { name?: string | null; email: string } | null;
+  };
+}
+
+interface InviteApiResponse {
+  message: string;
+  invitedCount: number;
+  emailResults?: Array<{ email: string; sent: boolean; reason?: string }>;
+}
+
 export default function MembersPage() {
-  const { currentWorkspace, isLoading: isWsLoading } = useWorkspace();
+  const router = useRouter();
+  const { user } = useAuth();
+  const {
+    currentWorkspace,
+    refreshWorkspaces,
+    setCurrentWorkspace,
+  } = useWorkspace();
   const { t } = useI18n();
+
+  const [activeTab, setActiveTab] = useState<"members" | "invitations" | "requests">(
+    "members"
+  );
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<WorkspaceMember[]>([]);
+  const [joinRequests, setJoinRequests] = useState<WorkspaceMember[]>([]);
+  const [myInvitations, setMyInvitations] = useState<PersonalInvitation[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
-  // Invite Dialog State
   const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"member" | "admin">("member");
   const [isInviting, setIsInviting] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
 
-  const fetchMembers = useCallback(async () => {
-    if (!currentWorkspace?.id) {
-      setMembers([]);
-      setIsLoading(false);
-      return;
-    }
+  const [shareOpen, setShareOpen] = useState(false);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
+  const workspaceId = currentWorkspace?.id;
+  const workspaceOwnerId = currentWorkspace?.ownerId;
+  const currentUserId = user?.id;
+
+  const myMemberRecord = members.find((m) => m.userId === currentUserId);
+  const isOwner = Boolean(workspaceId && currentUserId === workspaceOwnerId);
+  const isAdmin = isOwner || myMemberRecord?.role === "admin";
+
+  const loadCollaborationData = useCallback(async () => {
     try {
-      const data = await apiClient.get<WorkspaceMember[]>(
-        `/workspaces/${currentWorkspace.id}/members`
+      const personal = await apiClient
+        .get<PersonalInvitation[]>("/workspaces/invitations")
+        .catch(() => [] as PersonalInvitation[]);
+      setMyInvitations(personal || []);
+
+      if (!workspaceId) {
+        setMembers([]);
+        setPendingInvites([]);
+        setJoinRequests([]);
+        setIsLoading(false);
+        return;
+      }
+
+      const memberList = await apiClient.get<WorkspaceMember[]>(
+        `/workspaces/${workspaceId}/members`
       );
-      setMembers(data || []);
+      setMembers(memberList || []);
+
+      const me = memberList?.find((m) => m.userId === currentUserId);
+      const canManage =
+        currentUserId === workspaceOwnerId || me?.role === "admin";
+
+      if (canManage) {
+        const [invList, reqList] = await Promise.all([
+          apiClient
+            .get<WorkspaceMember[]>(`/workspaces/${workspaceId}/invitations`)
+            .catch(() => [] as WorkspaceMember[]),
+          apiClient
+            .get<WorkspaceMember[]>(`/workspaces/${workspaceId}/join-requests`)
+            .catch(() => [] as WorkspaceMember[]),
+        ]);
+        setPendingInvites(invList || []);
+        setJoinRequests(reqList || []);
+      } else {
+        setPendingInvites([]);
+        setJoinRequests([]);
+      }
     } catch (err) {
       console.error("Lỗi khi tải thành viên:", err);
     } finally {
       setIsLoading(false);
     }
-  }, [currentWorkspace?.id]);
+  }, [workspaceId, workspaceOwnerId, currentUserId]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchMembers();
-  }, [fetchMembers]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadCollaborationData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadCollaborationData]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,15 +160,24 @@ export default function MembersPage() {
 
     setIsInviting(true);
     setInviteError(null);
+    setInviteFeedback(null);
 
     try {
-      await apiClient.post(`/workspaces/${currentWorkspace.id}/members`, {
-        email: email.trim(),
-        role,
-      });
+      const res = await apiClient.post<InviteApiResponse>(
+        `/workspaces/${currentWorkspace.id}/invite`,
+        {
+          email: email.trim(),
+          role,
+        }
+      );
+      const emailSent = res.emailResults?.[0]?.sent;
+      setInviteFeedback(
+        emailSent
+          ? "Đã gửi lời mời và email thông báo qua Resend."
+          : "Đã tạo lời mời và thông báo trong hệ thống."
+      );
       setEmail("");
-      setInviteOpen(false);
-      await fetchMembers();
+      await loadCollaborationData();
     } catch (err: unknown) {
       setInviteError(err instanceof Error ? err.message : "Không thể mời thành viên");
     } finally {
@@ -95,39 +189,263 @@ export default function MembersPage() {
     if (!confirm("Bạn có chắc muốn xóa thành viên này khỏi workspace?")) return;
     if (!currentWorkspace?.id) return;
 
+    setActionBusyId(memberId);
     try {
       await apiClient.delete(`/workspaces/${currentWorkspace.id}/members/${memberId}`);
-      await fetchMembers();
+      await loadCollaborationData();
     } catch (err) {
       console.error("Lỗi khi xóa thành viên:", err);
+    } finally {
+      setActionBusyId(null);
     }
   };
+
+  const handleRoleChange = async (
+    targetUserId: string,
+    newRole: "admin" | "member"
+  ) => {
+    if (!currentWorkspace?.id) return;
+    setActionBusyId(targetUserId);
+    try {
+      await apiClient.patch(
+        `/workspaces/${currentWorkspace.id}/members/${targetUserId}/role`,
+        { role: newRole }
+      );
+      await loadCollaborationData();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Không thể đổi vai trò");
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleTransferOwnership = async (targetUserId: string, name: string) => {
+    if (!currentWorkspace?.id) return;
+    if (
+      !confirm(
+        `Chuyển quyền sở hữu workspace "${currentWorkspace.name}" cho ${name}? Vai trò của bạn sẽ trở thành Admin.`
+      )
+    ) {
+      return;
+    }
+
+    setActionBusyId(targetUserId);
+    try {
+      await apiClient.patch(
+        `/workspaces/${currentWorkspace.id}/transfer-ownership`,
+        { newOwnerId: targetUserId }
+      );
+      await refreshWorkspaces();
+      await loadCollaborationData();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Không thể chuyển quyền sở hữu");
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleLeaveWorkspace = async () => {
+    if (!currentWorkspace?.id) return;
+    if (!confirm(`Bạn có chắc muốn rời khỏi workspace "${currentWorkspace.name}"?`)) {
+      return;
+    }
+
+    try {
+      await apiClient.post(`/workspaces/${currentWorkspace.id}/leave`);
+      setCurrentWorkspace(null);
+      await refreshWorkspaces();
+      router.push("/dashboard");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Không thể rời khỏi workspace");
+    }
+  };
+
+  const handleRevokeInvite = async (targetUserId: string) => {
+    if (!currentWorkspace?.id) return;
+    setActionBusyId(targetUserId);
+    try {
+      await apiClient.delete(
+        `/workspaces/${currentWorkspace.id}/invitations/${targetUserId}`
+      );
+      await loadCollaborationData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleJoinRequestDecision = async (
+    targetUserId: string,
+    decision: "accept" | "reject"
+  ) => {
+    if (!currentWorkspace?.id) return;
+    setActionBusyId(targetUserId);
+    try {
+      await apiClient.post(
+        `/workspaces/${currentWorkspace.id}/join-requests/${targetUserId}/${decision}`
+      );
+      await loadCollaborationData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handlePersonalInviteDecision = async (
+    workspaceId: string,
+    decision: "accept-invitation" | "reject-invitation"
+  ) => {
+    setActionBusyId(workspaceId);
+    try {
+      await apiClient.post(`/workspaces/${workspaceId}/${decision}`);
+      await refreshWorkspaces();
+      await loadCollaborationData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const shareUrl =
+    typeof window !== "undefined" && currentWorkspace?.inviteCode
+      ? `${window.location.origin}/invite-members/${currentWorkspace.inviteCode}`
+      : "";
+
+  const handleCopyShareLink = async () => {
+    if (!shareUrl) return;
+    await navigator.clipboard.writeText(shareUrl);
+    setCopiedShareLink(true);
+    setTimeout(() => setCopiedShareLink(false), 2000);
+  };
+
+  const handleRegenerateCode = async () => {
+    if (!currentWorkspace?.id) return;
+    setIsRegenerating(true);
+    try {
+      await apiClient.post(
+        `/workspaces/${currentWorkspace.id}/regenerate-invite-code`
+      );
+      await refreshWorkspaces();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
+  const filteredMembers = members.filter((m) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      m.user?.name?.toLowerCase().includes(q) ||
+      m.user?.email.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        {/* Responsive Dashboard Header */}
         <DashboardHeader
           breadcrumbs={[
             { label: currentWorkspace?.name || "Workspace", href: "/dashboard" },
             { label: t("members.title") },
           ]}
           actions={
-            <Button
-              size="sm"
-              onClick={() => setInviteOpen(true)}
-              className="gap-1.5 shadow-xs bg-purple-600 hover:bg-purple-700 text-white font-medium"
-            >
-              <UserPlusIcon className="size-4" />
-              <span>{t("members.inviteMember")}</span>
-            </Button>
+            <div className="flex items-center gap-2">
+              {currentWorkspace && !isOwner && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleLeaveWorkspace}
+                  className="gap-1.5 text-rose-600 hover:text-rose-700"
+                >
+                  <LogOutIcon className="size-3.5" />
+                  <span className="hidden sm:inline">Rời workspace</span>
+                </Button>
+              )}
+              {isAdmin && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShareOpen(true)}
+                    className="gap-1.5"
+                  >
+                    <Share2Icon className="size-3.5" />
+                    <span className="hidden sm:inline">Link mời</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setInviteFeedback(null);
+                      setInviteError(null);
+                      setInviteOpen(true);
+                    }}
+                    className="gap-1.5 shadow-xs bg-purple-600 hover:bg-purple-700 text-white font-medium"
+                  >
+                    <UserPlusIcon className="size-4" />
+                    <span>{t("members.inviteMember")}</span>
+                  </Button>
+                </>
+              )}
+            </div>
           }
         />
 
-        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6 max-w-5xl mx-auto w-full overflow-y-auto">
+        <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-5xl mx-auto w-full overflow-y-auto">
+          {/* Personal Pending Invitations */}
+          {myInvitations.length > 0 && (
+            <div className="rounded-2xl border border-purple-500/30 bg-purple-500/5 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-purple-700 dark:text-purple-300">
+                <MailIcon className="size-4" />
+                <span>Bạn có {myInvitations.length} lời mời tham gia workspace</span>
+              </div>
+              <div className="space-y-2">
+                {myInvitations.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border bg-card p-3"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold">{inv.workspace.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Chủ sở hữu: {inv.workspace.owner?.name || inv.workspace.owner?.email} • Vai trò: {inv.role}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={actionBusyId === inv.workspaceId}
+                        onClick={() =>
+                          handlePersonalInviteDecision(inv.workspaceId, "reject-invitation")
+                        }
+                      >
+                        Từ chối
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={actionBusyId === inv.workspaceId}
+                        onClick={() =>
+                          handlePersonalInviteDecision(inv.workspaceId, "accept-invitation")
+                        }
+                        className="bg-purple-600 hover:bg-purple-700 text-white"
+                      >
+                        Chấp nhận
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Header Banner */}
-          <div className="rounded-2xl border bg-card p-4 md:p-6 shadow-xs flex items-center justify-between">
+          <div className="rounded-2xl border bg-card p-4 md:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="flex size-12 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 shrink-0">
                 <UsersIcon className="size-6" />
@@ -141,74 +459,235 @@ export default function MembersPage() {
                 </p>
               </div>
             </div>
+
+            <div className="relative w-full sm:w-64">
+              <SearchIcon className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Tìm tên hoặc email..."
+                className="pl-8 h-9 text-xs"
+              />
+            </div>
           </div>
 
-          {/* Members Table */}
+          {/* Collaboration Tabs */}
+          {isAdmin && (
+            <div className="flex items-center gap-2 border-b text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setActiveTab("members")}
+                className={cn(
+                  "px-4 py-2 border-b-2 -mb-px cursor-pointer transition-colors",
+                  activeTab === "members"
+                    ? "border-purple-600 text-foreground font-bold"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Thành viên ({members.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("invitations")}
+                className={cn(
+                  "px-4 py-2 border-b-2 -mb-px cursor-pointer transition-colors",
+                  activeTab === "invitations"
+                    ? "border-purple-600 text-foreground font-bold"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Lời mời đang chờ ({pendingInvites.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("requests")}
+                className={cn(
+                  "px-4 py-2 border-b-2 -mb-px cursor-pointer transition-colors",
+                  activeTab === "requests"
+                    ? "border-purple-600 text-foreground font-bold"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Yêu cầu tham gia ({joinRequests.length})
+              </button>
+            </div>
+          )}
+
+          {/* Tab Content */}
           <div className="rounded-2xl border bg-card/60 shadow-xs overflow-hidden">
             <div className="divide-y divide-border/60">
               {isLoading ? (
                 <div className="flex h-48 items-center justify-center">
                   <Loader2Icon className="size-6 animate-spin text-purple-600" />
                 </div>
-              ) : members.length > 0 ? (
-                members.map((member) => {
-                  const name = member.user?.name || member.user?.email || "User";
-                  const isOwner = member.role === "owner";
-                  return (
-                    <div
-                      key={member.id}
-                      className="flex items-center justify-between px-4 sm:px-6 py-4 hover:bg-muted/30 transition-colors"
-                    >
-                      <div className="flex items-center gap-3.5 truncate">
-                        <div className="flex size-10 items-center justify-center rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-sm font-bold text-white shadow-xs shrink-0">
-                          {name.slice(0, 2).toUpperCase()}
+              ) : activeTab === "members" ? (
+                filteredMembers.length > 0 ? (
+                  filteredMembers.map((member) => {
+                    const name = member.user?.name || member.user?.email || "User";
+                    const memberIsOwner = member.role === "owner";
+                    return (
+                      <div
+                        key={member.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 hover:bg-muted/30 transition-colors"
+                      >
+                        <div className="flex items-center gap-3.5 truncate">
+                          <div className="flex size-10 items-center justify-center rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-sm font-bold text-white shadow-xs shrink-0">
+                            {name.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="truncate">
+                            <h4 className="text-sm font-semibold text-foreground truncate">
+                              {name}
+                            </h4>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {member.user?.email}
+                            </p>
+                          </div>
                         </div>
-                        <div className="truncate">
-                          <h4 className="text-sm font-semibold text-foreground truncate">
-                            {name}
-                          </h4>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {member.user?.email}
-                          </p>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {isAdmin && !memberIsOwner ? (
+                            <select
+                              value={member.role}
+                              disabled={actionBusyId === member.userId}
+                              onChange={(e) =>
+                                handleRoleChange(
+                                  member.userId,
+                                  e.target.value as "admin" | "member"
+                                )
+                              }
+                              className="h-8 rounded-md border border-input bg-card px-2.5 text-xs font-semibold capitalize"
+                            >
+                              <option value="member">{t("members.member")}</option>
+                              <option value="admin">{t("members.admin")}</option>
+                            </select>
+                          ) : (
+                            <span
+                              className={cn(
+                                "rounded-md px-2.5 py-1 text-xs font-semibold capitalize border",
+                                memberIsOwner
+                                  ? "bg-purple-500/10 text-purple-600 border-purple-500/20"
+                                  : member.role === "admin"
+                                    ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
+                                    : "bg-muted text-muted-foreground border-transparent"
+                              )}
+                            >
+                              {memberIsOwner
+                                ? t("members.owner")
+                                : member.role === "admin"
+                                  ? t("members.admin")
+                                  : t("members.member")}
+                            </span>
+                          )}
+
+                          {isOwner && !memberIsOwner && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={actionBusyId === member.userId}
+                              onClick={() => handleTransferOwnership(member.userId, name)}
+                              className="h-8 px-2 text-xs text-amber-600 hover:text-amber-700"
+                              title="Chuyển quyền Owner"
+                            >
+                              <CrownIcon className="size-4" />
+                            </Button>
+                          )}
+
+                          {isAdmin && !memberIsOwner && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={actionBusyId === member.id}
+                              onClick={() => handleRemoveMember(member.id)}
+                              className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 transition-colors"
+                              title={t("members.remove")}
+                            >
+                              <Trash2Icon className="size-4" />
+                            </Button>
+                          )}
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-3 shrink-0">
-                        <span
-                          className={cn(
-                            "rounded-md px-2.5 py-1 text-xs font-semibold capitalize border",
-                            isOwner
-                              ? "bg-purple-500/10 text-purple-600 border-purple-500/20"
-                              : member.role === "admin"
-                              ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
-                              : "bg-muted text-muted-foreground border-transparent"
-                          )}
+                    );
+                  })
+                ) : (
+                  <div className="p-12 text-center text-sm text-muted-foreground">
+                    {t("members.emptyMessage") || "Chưa có thành viên nào."}
+                  </div>
+                )
+              ) : activeTab === "invitations" ? (
+                pendingInvites.length > 0 ? (
+                  pendingInvites.map((inv) => {
+                    const name = inv.user?.name || inv.user?.email || "User";
+                    return (
+                      <div
+                        key={inv.id}
+                        className="flex items-center justify-between px-4 sm:px-6 py-4"
+                      >
+                        <div>
+                          <h4 className="text-sm font-semibold">{name}</h4>
+                          <p className="text-xs text-muted-foreground">
+                            {inv.user?.email} • Vai trò: {inv.role}
+                          </p>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={actionBusyId === inv.userId}
+                          onClick={() => handleRevokeInvite(inv.userId)}
+                          className="text-rose-600 hover:text-rose-700"
                         >
-                          {member.role === "owner"
-                            ? t("members.owner")
-                            : member.role === "admin"
-                            ? t("members.admin")
-                            : t("members.member")}
-                        </span>
-
-                        {!isOwner && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveMember(member.id)}
-                            className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 transition-colors"
-                            title={t("members.remove")}
-                          >
-                            <Trash2Icon className="size-4" />
-                          </Button>
-                        )}
+                          Thu hồi
+                        </Button>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="p-12 text-center text-sm text-muted-foreground">
+                    Không có lời mời nào đang chờ xác nhận.
+                  </div>
+                )
+              ) : joinRequests.length > 0 ? (
+                joinRequests.map((req) => {
+                  const name = req.user?.name || req.user?.email || "User";
+                  return (
+                    <div
+                      key={req.id}
+                      className="flex items-center justify-between px-4 sm:px-6 py-4"
+                    >
+                      <div>
+                        <h4 className="text-sm font-semibold">{name}</h4>
+                        <p className="text-xs text-muted-foreground">{req.user?.email}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={actionBusyId === req.userId}
+                          onClick={() =>
+                            handleJoinRequestDecision(req.userId, "reject")
+                          }
+                          className="gap-1 text-rose-600"
+                        >
+                          <UserXIcon className="size-3.5" />
+                          Từ chối
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={actionBusyId === req.userId}
+                          onClick={() =>
+                            handleJoinRequestDecision(req.userId, "accept")
+                          }
+                          className="gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                        >
+                          <UserCheckIcon className="size-3.5" />
+                          Duyệt
+                        </Button>
                       </div>
                     </div>
                   );
                 })
               ) : (
                 <div className="p-12 text-center text-sm text-muted-foreground">
-                  {t("members.emptyMessage") || "Chưa có thành viên nào."}
+                  Không có yêu cầu tham gia nào.
                 </div>
               )}
             </div>
@@ -226,7 +705,7 @@ export default function MembersPage() {
                 {t("members.inviteModalTitle")}
               </DialogTitle>
               <DialogDescription>
-                {t("members.inviteModalDesc")}
+                Gửi lời mời tham gia workspace qua email (Resend) và thông báo nội bộ.
               </DialogDescription>
             </DialogHeader>
 
@@ -234,6 +713,11 @@ export default function MembersPage() {
               {inviteError && (
                 <div className="rounded-md border border-destructive/20 bg-destructive/10 p-2.5 text-xs font-medium text-destructive">
                   {inviteError}
+                </div>
+              )}
+              {inviteFeedback && (
+                <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  {inviteFeedback}
                 </div>
               )}
 
@@ -256,7 +740,7 @@ export default function MembersPage() {
                 <select
                   id="invite-role"
                   value={role}
-                  onChange={(e) => setRole(e.target.value as any)}
+                  onChange={(e) => setRole(e.target.value as "member" | "admin")}
                   disabled={isInviting}
                   className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
                 >
@@ -280,10 +764,69 @@ export default function MembersPage() {
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                 >
                   {isInviting && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-                  {t("members.inviteMember")}
+                  Gửi lời mời
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Share Invite Link Dialog */}
+        <Dialog open={shareOpen} onOpenChange={setShareOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Share2Icon className="size-4 text-purple-600" />
+                Chia sẻ liên kết mời nhanh
+              </DialogTitle>
+              <DialogDescription>
+                Bất kỳ ai có tài khoản truy cập liên kết này đều có thể tham gia (hoặc gửi yêu cầu nếu workspace đặt chế độ Private).
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
+              <div className="flex items-center gap-2">
+                <Input readOnly value={shareUrl} className="text-xs font-mono" />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCopyShareLink}
+                  className="shrink-0 gap-1"
+                >
+                  {copiedShareLink ? (
+                    <>
+                      <CheckIcon className="size-3.5 text-emerald-600" />
+                      Đã chép
+                    </>
+                  ) : (
+                    <>
+                      <CopyIcon className="size-3.5" />
+                      Chép
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-xs text-muted-foreground">
+                  Mã mời: <code>{currentWorkspace?.inviteCode || "Chưa có"}</code>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isRegenerating}
+                  onClick={handleRegenerateCode}
+                  className="gap-1.5 text-xs"
+                >
+                  <RefreshCwIcon
+                    className={cn("size-3.5", isRegenerating && "animate-spin")}
+                  />
+                  Tạo mã mới
+                </Button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
       </SidebarInset>

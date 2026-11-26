@@ -8,11 +8,19 @@ import { KanbanColumn } from "./kanban-column";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Loader2Icon,
   PlusIcon,
   RefreshCwIcon,
   KanbanIcon,
-  XIcon,
+  SlidersHorizontalIcon,
+  CheckIcon,
 } from "lucide-react";
 import { useI18n } from "@/contexts/i18n-context";
 
@@ -23,25 +31,38 @@ interface KanbanBoardProps {
   searchQuery?: string;
 }
 
+const CARD_FIELDS = [
+  { key: "description", label: "Mô tả ngắn" },
+  { key: "priority", label: "Độ ưu tiên" },
+  { key: "dueDate", label: "Hạn chót" },
+  { key: "assignees", label: "Người thực hiện" },
+];
+
 export function KanbanBoard({
   onSelectTask,
   onOpenCreateDialog,
   filterStageId,
   searchQuery,
 }: KanbanBoardProps) {
-  const { currentWorkspace, refreshWorkspaces, isLoading: isWorkspaceLoading } = useWorkspace();
+  const {
+    currentWorkspace,
+    refreshWorkspaces,
+    isLoading: isWorkspaceLoading,
+  } = useWorkspace();
   const { t } = useI18n();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [nowMs, setNowMs] = useState(0);
 
-  // Thêm cột mới
   const [isAddingStage, setIsAddingStage] = useState(false);
   const [newStageTitle, setNewStageTitle] = useState("");
   const [isCreatingStage, setIsCreatingStage] = useState(false);
 
+  const workspaceId = currentWorkspace?.id;
+
   const fetchActivities = useCallback(async () => {
-    if (!currentWorkspace?.id) {
+    if (!workspaceId) {
       setActivities([]);
       setIsLoading(false);
       return;
@@ -49,7 +70,7 @@ export function KanbanBoard({
 
     try {
       const data = await apiClient.get<Activity[]>("/activities", {
-        workspaceId: currentWorkspace.id,
+        workspaceId,
       });
       setActivities(data || []);
     } catch (error) {
@@ -58,32 +79,79 @@ export function KanbanBoard({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [currentWorkspace?.id]);
+  }, [workspaceId]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchActivities();
+    const id = requestAnimationFrame(() => setNowMs(Date.now()));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchActivities();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [fetchActivities]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    fetchActivities();
+    void fetchActivities();
   };
 
-  // Kéo thả chuyển cột với OPTIMISTIC UPDATE
+  const viewSettings = currentWorkspace?.viewSettings;
+  const shownList = viewSettings?.fields?.shown ?? [
+    "name",
+    "description",
+    "priority",
+    "dueDate",
+    "assignees",
+  ];
+
+  const handleUpdateViewSettings = async (patch: {
+    cardSize?: string;
+    maxVisibleAssignees?: number;
+    fields?: { shown: string[] };
+  }) => {
+    if (!currentWorkspace?.id) return;
+    try {
+      await apiClient.patch(
+        `/workspaces/${currentWorkspace.id}/view-settings`,
+        patch
+      );
+      await refreshWorkspaces();
+    } catch (error) {
+      console.error("Lỗi khi lưu cấu hình thẻ:", error);
+    }
+  };
+
+  const toggleFieldShown = (fieldKey: string) => {
+    const set = new Set(shownList);
+    if (set.has(fieldKey)) {
+      set.delete(fieldKey);
+    } else {
+      set.add(fieldKey);
+    }
+    void handleUpdateViewSettings({
+      fields: { shown: Array.from(set) },
+    });
+  };
+
   const handleDropTask = async (activityId: string, targetStageId: string) => {
     const originalActivities = [...activities];
     const targetActivity = activities.find((a) => a.id === activityId);
     if (!targetActivity || targetActivity.stageId === targetStageId) return;
 
-    // 1. Optimistic Update UI tức thì
     setActivities((prev) =>
       prev.map((a) =>
         a.id === activityId ? { ...a, stageId: targetStageId } : a
       )
     );
 
-    // 2. Gửi API Gateway ngầm
     try {
       const updated = await apiClient.patch<Activity>(
         `/activities/${activityId}/move`,
@@ -100,7 +168,6 @@ export function KanbanBoard({
     }
   };
 
-  // Thêm nhanh task trực tiếp trong cột
   const handleQuickAddTask = async (stageId: string, name: string) => {
     if (!currentWorkspace?.id) return;
 
@@ -116,8 +183,10 @@ export function KanbanBoard({
     }
   };
 
-  // Cập nhật stage
-  const handleUpdateStage = async (stageId: string, data: { title?: string; color?: string }) => {
+  const handleUpdateStage = async (
+    stageId: string,
+    data: { title?: string; color?: string }
+  ) => {
     try {
       await apiClient.patch(`/stages/${stageId}`, data);
       await refreshWorkspaces();
@@ -126,9 +195,13 @@ export function KanbanBoard({
     }
   };
 
-  // Xóa stage
   const handleDeleteStage = async (stageId: string) => {
-    if (!confirm("Bạn có chắc muốn xóa cột này? Các task trong cột sẽ được chuyển sang cột khác.")) return;
+    if (
+      !confirm(
+        "Bạn có chắc muốn xóa cột này? Các task trong cột sẽ được chuyển sang cột khác."
+      )
+    )
+      return;
     try {
       await apiClient.delete(`/stages/${stageId}`);
       await refreshWorkspaces();
@@ -138,7 +211,6 @@ export function KanbanBoard({
     }
   };
 
-  // Thêm cột mới
   const handleCreateStage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStageTitle.trim() || !currentWorkspace?.id) return;
@@ -194,7 +266,6 @@ export function KanbanBoard({
 
   return (
     <div className="flex flex-1 flex-col h-full overflow-hidden">
-      {/* Board Controls */}
       <div className="flex items-center justify-between pb-3 sm:pb-4 gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs sm:text-sm font-semibold text-foreground">
@@ -213,17 +284,74 @@ export function KanbanBoard({
           </Button>
         </div>
 
-        <Button
-          size="sm"
-          onClick={onOpenCreateDialog}
-          className="gap-1.5 shadow-xs bg-purple-600 hover:bg-purple-700 text-white font-medium h-8 text-xs"
-        >
-          <PlusIcon className="size-3.5" />
-          <span>{t("tasks.addTask")}</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs"
+                />
+              }
+            >
+              <SlidersHorizontalIcon className="size-3.5" />
+              <span className="hidden sm:inline">Hiển thị thẻ</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 p-2 space-y-2 text-xs">
+              <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
+                Kích thước thẻ
+              </DropdownMenuLabel>
+              <div className="grid grid-cols-3 gap-1 px-1">
+                {(["small", "medium", "large"] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => handleUpdateViewSettings({ cardSize: sz })}
+                    className={`rounded-md border px-2 py-1 text-[11px] capitalize cursor-pointer ${
+                      (viewSettings?.cardSize || "medium") === sz
+                        ? "border-purple-600 bg-purple-600/10 text-purple-600 font-bold"
+                        : "hover:bg-muted"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
+                Trường hiển thị
+              </DropdownMenuLabel>
+              <div className="space-y-1 px-1">
+                {CARD_FIELDS.map((field) => {
+                  const active = shownList.includes(field.key);
+                  return (
+                    <button
+                      key={field.key}
+                      type="button"
+                      onClick={() => toggleFieldShown(field.key)}
+                      className="flex w-full items-center justify-between rounded px-2 py-1 hover:bg-muted cursor-pointer"
+                    >
+                      <span>{field.label}</span>
+                      {active && <CheckIcon className="size-3.5 text-purple-600" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Button
+            size="sm"
+            onClick={onOpenCreateDialog}
+            className="gap-1.5 shadow-xs bg-purple-600 hover:bg-purple-700 text-white font-medium h-8 text-xs"
+          >
+            <PlusIcon className="size-3.5" />
+            <span>{t("tasks.addTask")}</span>
+          </Button>
+        </div>
       </div>
 
-      {/* Columns Container (Horizontal Scroll) */}
       <div className="flex flex-1 gap-4 overflow-x-auto pb-4 pt-1 items-start">
         {stages.map((stage) => {
           const stageActivities = filteredActivities.filter(
@@ -239,11 +367,12 @@ export function KanbanBoard({
               onQuickAddTask={handleQuickAddTask}
               onUpdateStage={handleUpdateStage}
               onDeleteStage={handleDeleteStage}
+              viewSettings={viewSettings}
+              nowMs={nowMs}
             />
           );
         })}
 
-        {/* Add Stage Column */}
         <div className="flex h-fit min-w-[240px] max-w-[280px] flex-col rounded-2xl border border-dashed border-border/80 p-3 hover:border-purple-500/50 transition-colors">
           {isAddingStage ? (
             <form onSubmit={handleCreateStage} className="space-y-2">

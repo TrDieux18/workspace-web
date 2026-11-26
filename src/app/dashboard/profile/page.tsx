@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth, type User } from "@/contexts/auth-context";
 import { useI18n } from "@/contexts/i18n-context";
 import { apiClient } from "@/lib/api-client";
-import { CheckIcon, KeyRoundIcon, Loader2Icon, SaveIcon, UserIcon } from "lucide-react";
+import { CameraIcon, CheckIcon, KeyRoundIcon, Loader2Icon, SaveIcon, UserIcon } from "lucide-react";
 
 const ROLE_LABELS: Record<string, string> = {
   SUPERADMIN: "Super Admin",
@@ -287,6 +287,37 @@ function ChangePasswordForm() {
 export default function ProfilePage() {
   const { user, isLoading, refreshProfile } = useAuth();
   const { t } = useI18n();
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError(null);
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Chỉ chấp nhận file ảnh.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError("Kích thước ảnh tối đa 5MB.");
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "avatars");
+      const uploaded = await apiClient.upload<{ url: string }>("/upload/file", fd);
+      await apiClient.patch("/auth/profile", { avatar: uploaded.url });
+      await refreshProfile();
+    } catch (err: unknown) {
+      setAvatarError(err instanceof Error ? err.message : "Upload ảnh đại diện thất bại.");
+    } finally {
+      setIsUploadingAvatar(false);
+      e.target.value = "";
+    }
+  };
 
   return (
     <SidebarProvider>
@@ -317,7 +348,25 @@ export default function ProfilePage() {
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground truncate">{user.email}</p>
+                  {avatarError && (
+                    <p className="text-xs text-destructive">{avatarError}</p>
+                  )}
                 </div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted">
+                  {isUploadingAvatar ? (
+                    <Loader2Icon className="size-3.5 animate-spin" />
+                  ) : (
+                    <CameraIcon className="size-3.5" />
+                  )}
+                  <span>Đổi ảnh đại diện</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={isUploadingAvatar}
+                    onChange={handleAvatarChange}
+                  />
+                </label>
               </div>
 
               <Tabs defaultValue="info" className="w-full">

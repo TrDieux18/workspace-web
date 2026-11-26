@@ -36,6 +36,7 @@ export interface Translations {
     inbox: string;
     myTasks: string;
     docs: string;
+    examSchedules: string;
     reports: string;
     views: string;
     board: string;
@@ -46,6 +47,7 @@ export interface Translations {
     profile: string;
     users: string;
     semesters: string;
+    tenants: string;
     members: string;
     stages: string;
     workspace: string;
@@ -254,6 +256,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       inbox: "Hộp thư đến",
       myTasks: "Việc của tôi",
       docs: "Tài liệu",
+      examSchedules: "Lịch thi",
       reports: "Báo cáo & Thống kê",
       views: "Chế độ xem Tasks",
       board: "Bảng Kanban",
@@ -264,6 +267,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       profile: "Hồ sơ cá nhân",
       users: "Người dùng",
       semesters: "Học kỳ",
+      tenants: "Đơn vị (Tenants)",
       members: "Thành viên & Phân quyền",
       stages: "Quy trình làm việc (Stages)",
       workspace: "Không gian làm việc",
@@ -470,6 +474,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       inbox: "Inbox",
       myTasks: "My Tasks",
       docs: "Docs",
+      examSchedules: "Exam Schedules",
       reports: "Reports & Analytics",
       views: "Task Views",
       board: "Kanban Board",
@@ -480,6 +485,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       profile: "Profile",
       users: "Users",
       semesters: "Semesters",
+      tenants: "Tenants",
       members: "Members & Permissions",
       stages: "Workflow Stages",
       workspace: "Workspace",
@@ -676,7 +682,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const saved = localStorage.getItem(LOCALE_STORAGE_KEY) as Locale | null;
     if (saved === "en" || saved === "vi") {
-      setLocaleState(saved);
+      const id = requestAnimationFrame(() => setLocaleState(saved));
+      return () => cancelAnimationFrame(id);
     }
   }, []);
 
@@ -690,17 +697,17 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const t = useCallback(
     (key: string, params?: Record<string, string | number>): string => {
       const parts = key.split(".");
-      let current: any = DICTIONARY[locale];
+      let current: unknown = DICTIONARY[locale];
 
       for (const part of parts) {
         if (current && typeof current === "object" && part in current) {
-          current = current[part];
+          current = (current as Record<string, unknown>)[part];
         } else {
           // Fallback to vi dictionary or raw key
-          let fallback: any = DICTIONARY.vi;
+          let fallback: unknown = DICTIONARY.vi;
           for (const fPart of parts) {
             if (fallback && typeof fallback === "object" && fPart in fallback) {
-              fallback = fallback[fPart];
+              fallback = (fallback as Record<string, unknown>)[fPart];
             } else {
               return key;
             }

@@ -1,0 +1,380 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { AppSidebar } from "@/components/app-sidebar";
+import { DashboardHeader } from "@/components/dashboard-header";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { apiClient } from "@/lib/api-client";
+import { usePermissions } from "@/hooks/use-permissions";
+import {
+  Building2Icon,
+  Edit2Icon,
+  Loader2Icon,
+  PlusIcon,
+  PowerIcon,
+  SearchIcon,
+  ShieldAlertIcon,
+  Trash2Icon,
+  UsersIcon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface TenantItem {
+  id: string;
+  code: string;
+  name: string;
+  address?: string | null;
+  status: "active" | "inactive" | "pending";
+  schemaName: string;
+  owner?: { id: string; name?: string | null; email: string } | null;
+  _count?: { users: number };
+}
+
+export default function TenantsPage() {
+  const { isSuperAdmin } = usePermissions();
+
+  const [tenants, setTenants] = useState<TenantItem[]>([]);
+  const [search, setSearch] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingTenant, setEditingTenant] = useState<TenantItem | null>(null);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [status, setStatus] = useState<"active" | "inactive" | "pending">("active");
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const fetchTenants = useCallback(async () => {
+    if (!isSuperAdmin) {
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const data = await apiClient.get<TenantItem[]>("/tenants", {
+        ...(search.trim() && { search: search.trim() }),
+      });
+      setTenants(data || []);
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách đơn vị:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isSuperAdmin, search]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchTenants();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchTenants]);
+
+  const openCreateDialog = () => {
+    setEditingTenant(null);
+    setCode("");
+    setName("");
+    setAddress("");
+    setStatus("active");
+    setFormError(null);
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (tenant: TenantItem) => {
+    setEditingTenant(tenant);
+    setCode(tenant.code);
+    setName(tenant.name);
+    setAddress(tenant.address || "");
+    setStatus(tenant.status);
+    setFormError(null);
+    setDialogOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setFormError(null);
+
+    try {
+      if (editingTenant) {
+        await apiClient.patch(`/tenants/${editingTenant.id}`, {
+          name: name.trim(),
+          address: address.trim() || null,
+          status,
+        });
+      } else {
+        await apiClient.post("/tenants", {
+          code: code.trim(),
+          name: name.trim(),
+          address: address.trim() || undefined,
+          status,
+        });
+      }
+      setDialogOpen(false);
+      await fetchTenants();
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : "Không thể lưu đơn vị");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async (id: string) => {
+    try {
+      await apiClient.patch(`/tenants/${id}/toggle-status`);
+      await fetchTenants();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDelete = async (tenant: TenantItem) => {
+    if (!confirm(`Xóa mềm đơn vị "${tenant.name}" (${tenant.code})?`)) return;
+    try {
+      await apiClient.delete(`/tenants/${tenant.id}`);
+      await fetchTenants();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <DashboardHeader
+          breadcrumbs={[{ label: "Quản lý Đơn vị (Tenants)" }]}
+          actions={
+            isSuperAdmin ? (
+              <Button
+                size="sm"
+                onClick={openCreateDialog}
+                className="gap-1.5 text-xs bg-purple-600 hover:bg-purple-700 text-white"
+              >
+                <PlusIcon className="size-3.5" />
+                <span>Thêm đơn vị</span>
+              </Button>
+            ) : null
+          }
+        />
+
+        <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-6xl mx-auto w-full overflow-y-auto">
+          {!isSuperAdmin ? (
+            <div className="rounded-2xl border bg-card p-10 text-center space-y-3">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                <ShieldAlertIcon className="size-6" />
+              </div>
+              <h2 className="text-lg font-bold">Không có quyền truy cập</h2>
+              <p className="text-sm text-muted-foreground">
+                Chỉ tài khoản SUPERADMIN mới được phép quản lý các đơn vị (Tenants).
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="rounded-2xl border bg-card p-4 md:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-11 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 shrink-0">
+                    <Building2Icon className="size-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold tracking-tight">
+                      Đơn vị / Cơ sở ({tenants.length})
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Quản lý các đơn vị trực thuộc hệ thống (Shared-Schema Tenancy).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative w-full sm:w-64">
+                  <SearchIcon className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Tìm mã, tên, địa chỉ..."
+                    className="pl-8 h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl border bg-card shadow-xs overflow-hidden divide-y divide-border/60">
+                {isLoading ? (
+                  <div className="flex h-48 items-center justify-center">
+                    <Loader2Icon className="size-6 animate-spin text-purple-600" />
+                  </div>
+                ) : tenants.length === 0 ? (
+                  <div className="p-12 text-center text-xs text-muted-foreground">
+                    Chưa có đơn vị nào.
+                  </div>
+                ) : (
+                  tenants.map((tenant) => (
+                    <div
+                      key={tenant.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 hover:bg-muted/20"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="rounded bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-600">
+                            {tenant.code}
+                          </span>
+                          <h3 className="text-sm font-semibold truncate">{tenant.name}</h3>
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase",
+                              tenant.status === "active"
+                                ? "bg-emerald-500/10 text-emerald-600"
+                                : "bg-muted text-muted-foreground"
+                            )}
+                          >
+                            {tenant.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {tenant.address || "Chưa cập nhật địa chỉ"} • Schema:{" "}
+                          <code>{tenant.schemaName}</code>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-muted-foreground">
+                          <UsersIcon className="size-3.5" />
+                          {tenant._count?.users ?? 0}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleToggleStatus(tenant.id)}
+                          title="Bật/tắt trạng thái"
+                          className="size-8"
+                        >
+                          <PowerIcon className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEditDialog(tenant)}
+                          title="Chỉnh sửa"
+                          className="size-8"
+                        >
+                          <Edit2Icon className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(tenant)}
+                          title="Xóa mềm"
+                          className="size-8 text-muted-foreground hover:text-rose-600"
+                        >
+                          <Trash2Icon className="size-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>
+                {editingTenant ? "Cập nhật đơn vị" : "Tạo đơn vị mới"}
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSave} className="space-y-3 text-xs">
+              {formError && (
+                <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-destructive font-medium">
+                  {formError}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <Label>Mã đơn vị *</Label>
+                <Input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="FPT_HN"
+                  required
+                  disabled={Boolean(editingTenant) || isSaving}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label>Tên đơn vị *</Label>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="FPT Polytechnic Hà Nội"
+                  required
+                  disabled={isSaving}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label>Địa chỉ</Label>
+                <Input
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Số 13 Trịnh Văn Bô..."
+                  disabled={isSaving}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label>Trạng thái</Label>
+                <select
+                  value={status}
+                  onChange={(e) =>
+                    setStatus(e.target.value as "active" | "inactive" | "pending")
+                  }
+                  disabled={isSaving}
+                  className="flex h-9 w-full rounded-md border border-input bg-card px-3 text-xs"
+                >
+                  <option value="active">active</option>
+                  <option value="inactive">inactive</option>
+                  <option value="pending">pending</option>
+                </select>
+              </div>
+
+              <DialogFooter className="pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDialogOpen(false)}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  {isSaving && <Loader2Icon className="size-3.5 animate-spin mr-1" />}
+                  Lưu
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}

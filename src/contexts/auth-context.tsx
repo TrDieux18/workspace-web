@@ -39,7 +39,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (dto: LoginDto) => Promise<void>;
+  login: (dto: LoginDto, redirectTo?: string) => Promise<void>;
   register: (dto: RegisterDto) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -91,7 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = async (dto: LoginDto) => {
+  const login = async (dto: LoginDto, redirectTo?: string) => {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -107,7 +107,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userData: User = data.user;
     setUser(userData);
     localStorage.setItem("user", JSON.stringify(userData));
-    router.push("/dashboard");
+    const safeRedirect =
+      redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+        ? redirectTo
+        : "/dashboard";
+    router.push(safeRedirect);
   };
 
   const register = async (dto: RegisterDto) => {

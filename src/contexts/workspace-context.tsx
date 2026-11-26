@@ -36,6 +36,11 @@ export interface WorkspaceViewSetting {
   stackFields: boolean;
   showEmptyFields: boolean;
   maxVisibleAssignees: number;
+  fields?: {
+    shown?: string[];
+    popular?: string[];
+    hidden?: string[];
+  } | null;
 }
 
 export interface Workspace {
@@ -109,7 +114,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    refreshWorkspaces();
+    const id = requestAnimationFrame(() => {
+      void refreshWorkspaces();
+    });
+    return () => cancelAnimationFrame(id);
   }, [refreshWorkspaces]);
 
   const handleSetCurrentWorkspace = (workspace: Workspace | null) => {
