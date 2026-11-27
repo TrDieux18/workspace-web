@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useI18n } from "@/contexts/i18n-context";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -295,19 +296,21 @@ export default function SemestersPage() {
                   className="pl-8 w-52"
                 />
               </div>
-              <select
+              <Select
                 value={statusFilter}
-                onChange={(e) => {
+                onValueChange={(val) => {
                   setIsLoading(true);
-                  setStatusFilter(e.target.value);
+                  setStatusFilter(val);
                 }}
-                className="h-9 rounded-md border bg-background px-2.5 text-sm"
-              >
-                <option value="">Tất cả trạng thái</option>
-                <option value="Ongoing">Đang diễn ra</option>
-                <option value="Upcoming">Sắp tới</option>
-                <option value="Completed">Đã kết thúc</option>
-              </select>
+                placeholder="Tất cả trạng thái"
+                className="w-44 h-9"
+                options={[
+                  { value: "", label: "Tất cả trạng thái" },
+                  { value: "Ongoing", label: "Đang diễn ra" },
+                  { value: "Upcoming", label: "Sắp tới" },
+                  { value: "Completed", label: "Đã kết thúc" },
+                ]}
+              />
             </div>
           </div>
 
@@ -470,16 +473,17 @@ export default function SemestersPage() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="s-status">Trạng thái</Label>
-                <select
+                <Select
                   id="s-status"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as SemesterStatus)}
-                  className="h-9 w-full rounded-md border bg-background px-2.5 text-sm"
-                >
-                  <option value="Upcoming">Sắp tới (Upcoming)</option>
-                  <option value="Ongoing">Đang diễn ra (Ongoing)</option>
-                  <option value="Completed">Đã kết thúc (Completed)</option>
-                </select>
+                  onValueChange={(val) => setStatus(val as SemesterStatus)}
+                  className="h-9"
+                  options={[
+                    { value: "Upcoming", label: "Sắp tới (Upcoming)" },
+                    { value: "Ongoing", label: "Đang diễn ra (Ongoing)" },
+                    { value: "Completed", label: "Đã kết thúc (Completed)" },
+                  ]}
+                />
               </div>
               {!editingSemester && (
                 <div className="space-y-1">

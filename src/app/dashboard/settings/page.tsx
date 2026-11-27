@@ -10,6 +10,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { apiClient } from "@/lib/api-client";
 import { useI18n } from "@/contexts/i18n-context";
 import { NotificationPreferencesCard } from "@/components/notification-preferences-card";
@@ -295,18 +296,19 @@ export default function WorkspaceSettingsPage() {
 
             <div className="space-y-2">
               <Label htmlFor="ws-vis">{t("settings.visibility")}</Label>
-              <select
+              <Select
                 id="ws-vis"
                 value={visibility}
-                onChange={(e) =>
-                  setVisibility(e.target.value as "public" | "private")
+                onValueChange={(val) =>
+                  setVisibility(val as "public" | "private")
                 }
                 disabled={isSaving}
-                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
-              >
-                <option value="private">{t("settings.visibility")}: Private</option>
-                <option value="public">{t("settings.visibility")}: Public</option>
-              </select>
+                className="h-9 bg-card"
+                options={[
+                  { value: "private", label: `${t("settings.visibility")}: Private` },
+                  { value: "public", label: `${t("settings.visibility")}: Public` },
+                ]}
+              />
             </div>
 
             <div className="pt-2 flex justify-end">

@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { ActivityPriority } from "@/types/activity";
 import { apiClient } from "@/lib/api-client";
@@ -129,37 +130,36 @@ export function CreateTaskDialog({
               <Label htmlFor="task-stage" className="text-xs font-semibold">
                 {t("tasks.stage")}
               </Label>
-              <select
+              <Select
                 id="task-stage"
                 value={stageId || stages[0]?.id || ""}
-                onChange={(e) => setStageId(e.target.value)}
+                onValueChange={setStageId}
                 disabled={isLoading}
-                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-600"
-              >
-                {stages.map((stage) => (
-                  <option key={stage.id} value={stage.id}>
-                    {stage.title}
-                  </option>
-                ))}
-              </select>
+                className="h-9 bg-card"
+                options={stages.map((stage) => ({
+                  value: stage.id,
+                  label: stage.title,
+                }))}
+              />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="task-priority" className="text-xs font-semibold">
                 {t("tasks.priority")}
               </Label>
-              <select
+              <Select
                 id="task-priority"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as ActivityPriority)}
+                onValueChange={(val) => setPriority(val as ActivityPriority)}
                 disabled={isLoading}
-                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-600"
-              >
-                <option value="low">{t("priority.low")}</option>
-                <option value="medium">{t("priority.medium")}</option>
-                <option value="high">{t("priority.high")}</option>
-                <option value="urgent">{t("priority.urgent")}</option>
-              </select>
+                className="h-9 bg-card"
+                options={[
+                  { value: "low", label: t("priority.low") },
+                  { value: "medium", label: t("priority.medium") },
+                  { value: "high", label: t("priority.high") },
+                  { value: "urgent", label: t("priority.urgent") },
+                ]}
+              />
             </div>
           </div>
 

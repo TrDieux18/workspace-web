@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
   Table,
@@ -350,34 +351,38 @@ export default function UsersPage() {
                   className="pl-8 w-52 sm:w-64"
                 />
               </div>
-              <select
+              <Select
                 value={roleFilter}
-                onChange={(e) => {
+                onValueChange={(val) => {
                   setIsLoading(true);
                   setPage(1);
-                  setRoleFilter(e.target.value);
+                  setRoleFilter(val);
                 }}
-                className="h-9 rounded-md border bg-background px-2.5 text-sm"
-              >
-                <option value="">Tất cả vai trò</option>
-                <option value="SUPERADMIN">Super Admin</option>
-                <option value="CNBM">CNBM</option>
-                <option value="TM">Trưởng môn</option>
-                <option value="GV">Giảng viên</option>
-              </select>
-              <select
+                placeholder="Tất cả vai trò"
+                className="w-40 h-9"
+                options={[
+                  { value: "", label: "Tất cả vai trò" },
+                  { value: "SUPERADMIN", label: "Super Admin" },
+                  { value: "CNBM", label: "CNBM" },
+                  { value: "TM", label: "Trưởng môn" },
+                  { value: "GV", label: "Giảng viên" },
+                ]}
+              />
+              <Select
                 value={statusFilter}
-                onChange={(e) => {
+                onValueChange={(val) => {
                   setIsLoading(true);
                   setPage(1);
-                  setStatusFilter(e.target.value);
+                  setStatusFilter(val);
                 }}
-                className="h-9 rounded-md border bg-background px-2.5 text-sm"
-              >
-                <option value="">Tất cả trạng thái</option>
-                <option value="true">Đang hoạt động</option>
-                <option value="false">Đã khóa</option>
-              </select>
+                placeholder="Tất cả trạng thái"
+                className="w-44 h-9"
+                options={[
+                  { value: "", label: "Tất cả trạng thái" },
+                  { value: "true", label: "Đang hoạt động" },
+                  { value: "false", label: "Đã khóa" },
+                ]}
+              />
             </div>
           </div>
 
@@ -598,18 +603,19 @@ export default function UsersPage() {
               {(editingUser ? editableRolesForTarget.length > 0 : creatableRoles.length > 0) && (
                 <div className="space-y-1">
                   <Label htmlFor="u-role">Vai trò</Label>
-                  <select
+                  <Select
                     id="u-role"
                     value={formRole}
-                    onChange={(e) => setFormRole(e.target.value as UserRole)}
-                    className="h-9 w-full rounded-md border bg-background px-2.5 text-sm"
-                  >
-                    {(editingUser ? editableRolesForTarget : creatableRoles).map((r) => (
-                      <option key={r} value={r}>
-                        {ROLE_LABELS[r]}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(val) => setFormRole(val as UserRole)}
+                    className="h-9"
+                    options={(editingUser
+                      ? editableRolesForTarget
+                      : creatableRoles
+                    ).map((r) => ({
+                      value: r,
+                      label: ROLE_LABELS[r],
+                    }))}
+                  />
                 </div>
               )}
               {formError && <p className="text-sm text-destructive">{formError}</p>}

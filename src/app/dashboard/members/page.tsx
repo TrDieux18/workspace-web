@@ -10,6 +10,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -546,20 +547,21 @@ export default function MembersPage() {
 
                         <div className="flex items-center gap-2 shrink-0">
                           {isAdmin && !memberIsOwner ? (
-                            <select
+                            <Select
                               value={member.role}
                               disabled={actionBusyId === member.userId}
-                              onChange={(e) =>
+                              onValueChange={(val) =>
                                 handleRoleChange(
                                   member.userId,
-                                  e.target.value as "admin" | "member"
+                                  val as "admin" | "member"
                                 )
                               }
-                              className="h-8 rounded-md border border-input bg-card px-2.5 text-xs font-semibold capitalize"
-                            >
-                              <option value="member">{t("members.member")}</option>
-                              <option value="admin">{t("members.admin")}</option>
-                            </select>
+                              className="w-32 bg-card"
+                              options={[
+                                { value: "member", label: t("members.member") },
+                                { value: "admin", label: t("members.admin") },
+                              ]}
+                            />
                           ) : (
                             <span
                               className={cn(
@@ -737,16 +739,17 @@ export default function MembersPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="invite-role">{t("members.role")}</Label>
-                <select
+                <Select
                   id="invite-role"
                   value={role}
-                  onChange={(e) => setRole(e.target.value as "member" | "admin")}
+                  onValueChange={(val) => setRole(val as "member" | "admin")}
                   disabled={isInviting}
-                  className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
-                >
-                  <option value="member">{t("members.member")}</option>
-                  <option value="admin">{t("members.admin")}</option>
-                </select>
+                  className="h-9 bg-card"
+                  options={[
+                    { value: "member", label: t("members.member") },
+                    { value: "admin", label: t("members.admin") },
+                  ]}
+                />
               </div>
 
               <DialogFooter className="mt-4">

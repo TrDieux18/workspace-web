@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -720,19 +721,20 @@ export default function DocsPage() {
                       <span>{t("common.back")}</span>
                     </Button>
 
-                    <select
+                    <Select
                       value={editStatus}
-                      onChange={(e) =>
+                      onValueChange={(val) =>
                         setEditStatus(
-                          e.target.value as "DRAFT" | "PUBLISHED" | "ARCHIVED"
+                          val as "DRAFT" | "PUBLISHED" | "ARCHIVED"
                         )
                       }
-                      className="rounded-md border bg-card px-2 py-1 text-xs font-semibold shadow-xs"
-                    >
-                      <option value="DRAFT">{t("docs.draft")}</option>
-                      <option value="PUBLISHED">{t("docs.published")}</option>
-                      <option value="ARCHIVED">Archived</option>
-                    </select>
+                      className="w-36 bg-card"
+                      options={[
+                        { value: "DRAFT", label: t("docs.draft") },
+                        { value: "PUBLISHED", label: t("docs.published") },
+                        { value: "ARCHIVED", label: "Archived" },
+                      ]}
+                    />
 
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
                       <EyeIcon className="size-3.5" />
@@ -990,17 +992,18 @@ export default function DocsPage() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="up-status">Trạng thái</Label>
-                <select
+                <Select
                   id="up-status"
                   value={uploadStatus}
-                  onChange={(e) =>
-                    setUploadStatus(e.target.value as "DRAFT" | "PUBLISHED")
+                  onValueChange={(val) =>
+                    setUploadStatus(val as "DRAFT" | "PUBLISHED")
                   }
-                  className="h-9 w-full rounded-md border bg-background px-2.5 text-sm"
-                >
-                  <option value="PUBLISHED">{t("docs.published")}</option>
-                  <option value="DRAFT">{t("docs.draft")}</option>
-                </select>
+                  className="h-9"
+                  options={[
+                    { value: "PUBLISHED", label: t("docs.published") },
+                    { value: "DRAFT", label: t("docs.draft") },
+                  ]}
+                />
               </div>
               {uploadError && <p className="text-sm text-destructive">{uploadError}</p>}
               <DialogFooter>

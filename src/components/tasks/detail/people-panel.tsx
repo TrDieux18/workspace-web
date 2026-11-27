@@ -6,6 +6,7 @@ import { WorkspaceMember } from "@/contexts/workspace-context";
 import { useAuth } from "@/contexts/auth-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { BellIcon, BellOffIcon, PlusIcon, Trash2Icon, UsersIcon } from "lucide-react";
 
 interface PeoplePanelProps {
@@ -126,20 +127,21 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
           Người thực hiện ({assignees.length})
         </h4>
         <div className="flex gap-2">
-          <select
+          <Select
             value={selectedAssigneeId}
-            onChange={(e) => setSelectedAssigneeId(e.target.value)}
-            className="flex-1 h-8 rounded-md border border-input bg-card px-2.5 text-xs"
-          >
-            <option value="">-- Chọn thành viên gán việc --</option>
-            {members
-              .filter((m) => !assignees.some((a) => a.userId === m.userId))
-              .map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.user?.name || m.user?.email}
-                </option>
-              ))}
-          </select>
+            onValueChange={setSelectedAssigneeId}
+            placeholder="-- Chọn thành viên gán việc --"
+            className="flex-1 bg-card"
+            options={[
+              { value: "", label: "-- Chọn thành viên gán việc --" },
+              ...members
+                .filter((m) => !assignees.some((a) => a.userId === m.userId))
+                .map((m) => ({
+                  value: m.userId,
+                  label: m.user?.name || m.user?.email || m.userId,
+                })),
+            ]}
+          />
           <Button
             type="button"
             size="sm"
@@ -227,20 +229,21 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
           Người tham gia ({participants.length})
         </h4>
         <div className="flex gap-2">
-          <select
+          <Select
             value={selectedParticipantId}
-            onChange={(e) => setSelectedParticipantId(e.target.value)}
-            className="flex-1 h-8 rounded-md border border-input bg-card px-2.5 text-xs"
-          >
-            <option value="">-- Thêm người tham gia --</option>
-            {members
-              .filter((m) => !participants.some((p) => p.userId === m.userId))
-              .map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.user?.name || m.user?.email}
-                </option>
-              ))}
-          </select>
+            onValueChange={setSelectedParticipantId}
+            placeholder="-- Thêm người tham gia --"
+            className="flex-1 bg-card"
+            options={[
+              { value: "", label: "-- Thêm người tham gia --" },
+              ...members
+                .filter((m) => !participants.some((p) => p.userId === m.userId))
+                .map((m) => ({
+                  value: m.userId,
+                  label: m.user?.name || m.user?.email || m.userId,
+                })),
+            ]}
+          />
           <Button
             type="button"
             size="sm"

@@ -7,6 +7,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -340,18 +341,19 @@ export default function TenantsPage() {
 
               <div className="space-y-1">
                 <Label>Trạng thái</Label>
-                <select
+                <Select
                   value={status}
-                  onChange={(e) =>
-                    setStatus(e.target.value as "active" | "inactive" | "pending")
+                  onValueChange={(val) =>
+                    setStatus(val as "active" | "inactive" | "pending")
                   }
                   disabled={isSaving}
-                  className="flex h-9 w-full rounded-md border border-input bg-card px-3 text-xs"
-                >
-                  <option value="active">active</option>
-                  <option value="inactive">inactive</option>
-                  <option value="pending">pending</option>
-                </select>
+                  className="h-9 bg-card"
+                  options={[
+                    { value: "active", label: "active" },
+                    { value: "inactive", label: "inactive" },
+                    { value: "pending", label: "pending" },
+                  ]}
+                />
               </div>
 
               <DialogFooter className="pt-2">

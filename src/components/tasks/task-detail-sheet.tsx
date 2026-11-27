@@ -23,6 +23,7 @@ import { useWorkspace } from "@/contexts/workspace-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { SubtasksPanel } from "./detail/subtasks-panel";
 import { FilesLinksPanel } from "./detail/files-links-panel";
 import { CommentsPanel } from "./detail/comments-panel";
@@ -186,7 +187,10 @@ export function TaskDetailSheet({
             .get<ActivityCategory[]>("/activities/category")
             .catch(() => [] as ActivityCategory[]),
           apiClient
-            .get<ActivitySemesterRef[] | { data?: ActivitySemesterRef[] }>("/semesters")
+            .get<
+              | ActivitySemesterRef[]
+              | { items?: ActivitySemesterRef[]; data?: ActivitySemesterRef[] }
+            >("/semesters", { limit: 100 })
             .catch(() => [] as ActivitySemesterRef[]),
         ]);
         if (!cancelled) {
@@ -195,9 +199,11 @@ export function TaskDetailSheet({
           setCategories(Array.isArray(catList) ? catList : []);
           const sems = Array.isArray(semList)
             ? semList
-            : Array.isArray(semList?.data)
-              ? semList.data
-              : [];
+            : Array.isArray(semList?.items)
+              ? semList.items
+              : Array.isArray(semList?.data)
+                ? semList.data
+                : [];
           setSemesters(sems);
         }
       } catch (err) {
@@ -473,7 +479,7 @@ export function TaskDetailSheet({
         {/* Body */}
         <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
           {/* Main Left Column */}
-          <div className="flex-1 flex flex-col overflow-y-auto p-6 space-y-5 lg:border-r border-border/60">
+          <div className="flex-1 min-w-0 flex flex-col overflow-y-auto p-6 space-y-5 lg:border-r border-border/60">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -735,53 +741,53 @@ export function TaskDetailSheet({
           </div>
 
           {/* Right Sidebar */}
-          <div className="w-full lg:w-80 shrink-0 bg-muted/10 overflow-y-auto p-5 space-y-4 border-t lg:border-t-0 text-xs">
+          <div className="w-full lg:w-72 shrink-0 bg-muted/10 overflow-y-auto p-5 space-y-4 border-t lg:border-t-0 text-xs">
             <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
               {t("tasks.attributes")}
             </span>
 
             <div className="space-y-1.5">
               <label className="font-semibold">Loại hoạt động</label>
-              <select
+              <Select
                 value={type}
-                onChange={(e) => setType(e.target.value as ActivityType)}
-                className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-              >
-                <option value="task">Công việc (Task)</option>
-                <option value="event">Sự kiện (Event)</option>
-              </select>
+                onValueChange={(val) => setType(val as ActivityType)}
+                options={[
+                  { value: "task", label: "Công việc (Task)" },
+                  { value: "event", label: "Sự kiện (Event)" },
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="font-semibold">Danh mục</label>
-              <select
+              <Select
                 value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-              >
-                <option value="">-- Không chọn --</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setCategoryId}
+                placeholder="-- Không chọn --"
+                options={[
+                  { value: "", label: "-- Không chọn --" },
+                  ...categories.map((cat) => ({
+                    value: cat.id,
+                    label: cat.name,
+                  })),
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="font-semibold">Học kỳ</label>
-              <select
+              <Select
                 value={semesterId}
-                onChange={(e) => setSemesterId(e.target.value)}
-                className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-              >
-                <option value="">-- Không gắn học kỳ --</option>
-                {semesters.map((sem) => (
-                  <option key={sem.id} value={sem.id}>
-                    {sem.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSemesterId}
+                placeholder="-- Không gắn học kỳ --"
+                options={[
+                  { value: "", label: "-- Không gắn học kỳ --" },
+                  ...semesters.map((sem) => ({
+                    value: sem.id,
+                    label: sem.name,
+                  })),
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -911,7 +917,7 @@ export function TaskDetailSheet({
           <SheetContent
             side="right"
             showCloseButton={false}
-            className="w-full sm:max-w-2xl p-0 flex flex-col h-full bg-background overflow-hidden"
+            className="w-full data-[side=right]:w-full data-[side=right]:sm:max-w-4xl p-0 gap-0 flex flex-col h-full bg-background overflow-hidden"
           >
             {renderContent()}
           </SheetContent>
