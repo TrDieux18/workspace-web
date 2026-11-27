@@ -311,7 +311,7 @@ export default function TenantsPage() {
                 <Input
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="FPT_HN"
+                  placeholder="PTIT_HN"
                   required
                   disabled={Boolean(editingTenant) || isSaving}
                 />
@@ -322,7 +322,7 @@ export default function TenantsPage() {
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="FPT Polytechnic Hà Nội"
+                  placeholder="Học viện Công nghệ Bưu chính Viễn thông - Cơ sở Hà Nội"
                   required
                   disabled={isSaving}
                 />

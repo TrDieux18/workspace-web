@@ -17,7 +17,7 @@ const inter = Inter({
   display: 'swap',
 });
 
-const appName = process.env.NEXT_PUBLIC_APP_NAME || "CRM Workspace";
+const appName = process.env.NEXT_PUBLIC_APP_NAME || "PTIT Workspace";
 
 export const metadata: Metadata = {
   title: `${appName} — Modern Project Management`,

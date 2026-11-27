@@ -110,7 +110,7 @@ export function NotificationBell() {
         ) as WorkspaceActivityEventPayload;
         if (payload?.actorId && payload.actorId !== currentUserId) {
           window.dispatchEvent(
-            new CustomEvent("crm:activity-changed", { detail: payload })
+            new CustomEvent("ptit:activity-changed", { detail: payload })
           );
         }
       } catch {

@@ -81,10 +81,10 @@ function DashboardContent() {
         setRefreshTrigger((prev) => prev + 1);
       }, 400);
     };
-    window.addEventListener("crm:activity-changed", onActivityChanged);
+    window.addEventListener("ptit:activity-changed", onActivityChanged);
     return () => {
       if (timer) clearTimeout(timer);
-      window.removeEventListener("crm:activity-changed", onActivityChanged);
+      window.removeEventListener("ptit:activity-changed", onActivityChanged);
     };
   }, [activeWorkspaceId]);
 
