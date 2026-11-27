@@ -6,6 +6,7 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -368,25 +369,27 @@ export function TaskDetailSheet({
                 <ChevronDownIcon className="size-3 text-muted-foreground ml-0.5" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48 p-1">
-                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground">
-                  {t("tasks.stage")}
-                </DropdownMenuLabel>
-                {stages.map((s) => (
-                  <DropdownMenuItem
-                    key={s.id}
-                    onClick={() => setStageId(s.id)}
-                    className="flex items-center justify-between text-xs cursor-pointer py-1.5"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="size-2 rounded-full"
-                        style={{ backgroundColor: s.color || "#8B5CF6" }}
-                      />
-                      <span className={cn(s.id === stageId && "font-bold")}>{s.title}</span>
-                    </div>
-                    {s.id === stageId && <CheckIcon className="size-3.5 text-purple-600" />}
-                  </DropdownMenuItem>
-                ))}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground">
+                    {t("tasks.stage")}
+                  </DropdownMenuLabel>
+                  {stages.map((s) => (
+                    <DropdownMenuItem
+                      key={s.id}
+                      onClick={() => setStageId(s.id)}
+                      className="flex items-center justify-between text-xs cursor-pointer py-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="size-2 rounded-full"
+                          style={{ backgroundColor: s.color || "#8B5CF6" }}
+                        />
+                        <span className={cn(s.id === stageId && "font-bold")}>{s.title}</span>
+                      </div>
+                      {s.id === stageId && <CheckIcon className="size-3.5 text-purple-600" />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
 

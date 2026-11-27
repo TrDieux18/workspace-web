@@ -59,11 +59,19 @@ function getCachedUser(): User | null {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(getCachedUser);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     let isSubscribed = true;
+    let meSettled = false;
+
+    const frameId = requestAnimationFrame(() => {
+      if (!meSettled && isSubscribed) {
+        const cached = getCachedUser();
+        if (cached) setUser(cached);
+      }
+    });
 
     // Verify session via Next.js Route Handler /api/auth/me
     fetch("/api/auth/me")
@@ -71,12 +79,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!res.ok) throw new Error("Chưa đăng nhập");
         const json = await res.json();
         const userData: User = json.data || json;
+        meSettled = true;
         if (isSubscribed) {
           setUser(userData);
           localStorage.setItem("user", JSON.stringify(userData));
         }
       })
       .catch(() => {
+        meSettled = true;
         if (isSubscribed) {
           setUser(null);
           localStorage.removeItem("user");
@@ -88,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isSubscribed = false;
+      cancelAnimationFrame(frameId);
     };
   }, []);
 

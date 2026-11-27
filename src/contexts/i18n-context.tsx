@@ -48,6 +48,7 @@ export interface Translations {
     users: string;
     semesters: string;
     tenants: string;
+    cronJobs: string;
     members: string;
     stages: string;
     workspace: string;
@@ -268,6 +269,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       users: "Người dùng",
       semesters: "Học kỳ",
       tenants: "Đơn vị (Tenants)",
+      cronJobs: "Tác vụ định kỳ (Cron)",
       members: "Thành viên & Phân quyền",
       stages: "Quy trình làm việc (Stages)",
       workspace: "Không gian làm việc",
@@ -486,6 +488,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       users: "Users",
       semesters: "Semesters",
       tenants: "Tenants",
+      cronJobs: "Scheduled Jobs (Cron)",
       members: "Members & Permissions",
       stages: "Workflow Stages",
       workspace: "Workspace",

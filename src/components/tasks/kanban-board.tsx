@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -299,45 +300,49 @@ export function KanbanBoard({
               <span className="hidden sm:inline">Hiển thị thẻ</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 p-2 space-y-2 text-xs">
-              <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
-                Kích thước thẻ
-              </DropdownMenuLabel>
-              <div className="grid grid-cols-3 gap-1 px-1">
-                {(["small", "medium", "large"] as const).map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => handleUpdateViewSettings({ cardSize: sz })}
-                    className={`rounded-md border px-2 py-1 text-[11px] capitalize cursor-pointer ${
-                      (viewSettings?.cardSize || "medium") === sz
-                        ? "border-purple-600 bg-purple-600/10 text-purple-600 font-bold"
-                        : "hover:bg-muted"
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                ))}
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
-                Trường hiển thị
-              </DropdownMenuLabel>
-              <div className="space-y-1 px-1">
-                {CARD_FIELDS.map((field) => {
-                  const active = shownList.includes(field.key);
-                  return (
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
+                  Kích thước thẻ
+                </DropdownMenuLabel>
+                <div className="grid grid-cols-3 gap-1 px-1">
+                  {(["small", "medium", "large"] as const).map((sz) => (
                     <button
-                      key={field.key}
+                      key={sz}
                       type="button"
-                      onClick={() => toggleFieldShown(field.key)}
-                      className="flex w-full items-center justify-between rounded px-2 py-1 hover:bg-muted cursor-pointer"
+                      onClick={() => handleUpdateViewSettings({ cardSize: sz })}
+                      className={`rounded-md border px-2 py-1 text-[11px] capitalize cursor-pointer ${
+                        (viewSettings?.cardSize || "medium") === sz
+                          ? "border-purple-600 bg-purple-600/10 text-purple-600 font-bold"
+                          : "hover:bg-muted"
+                      }`}
                     >
-                      <span>{field.label}</span>
-                      {active && <CheckIcon className="size-3.5 text-purple-600" />}
+                      {sz}
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
+                  Trường hiển thị
+                </DropdownMenuLabel>
+                <div className="space-y-1 px-1">
+                  {CARD_FIELDS.map((field) => {
+                    const active = shownList.includes(field.key);
+                    return (
+                      <button
+                        key={field.key}
+                        type="button"
+                        onClick={() => toggleFieldShown(field.key)}
+                        className="flex w-full items-center justify-between rounded px-2 py-1 hover:bg-muted cursor-pointer"
+                      >
+                        <span>{field.label}</span>
+                        {active && <CheckIcon className="size-3.5 text-purple-600" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
 

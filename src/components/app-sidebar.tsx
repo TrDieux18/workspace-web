@@ -40,8 +40,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         avatar: user.avatar || "",
       }
     : {
-        name: t("common.user") || "User",
-        email: "user@example.com",
+        name: "User",
+        email: "",
         avatar: "",
       };
 
@@ -55,6 +55,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           {
             title: t("nav.semesters"),
             url: "/dashboard/semesters",
+          },
+          {
+            title: t("nav.cronJobs"),
+            url: "/dashboard/cron-jobs",
           },
         ]
       : []),
