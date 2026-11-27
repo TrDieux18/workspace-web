@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Activity, ActivityComment, ReactionType } from "@/types/activity";
 import { useAuth } from "@/contexts/auth-context";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,22 @@ const REACTIONS: Array<{ type: ReactionType; emoji: string; label: string }> = [
   { type: "wow", emoji: "😮", label: "Wow" },
 ];
 
+function renderContentWithMentions(content: string) {
+  const parts = content.split(/(@[a-zA-Z0-9._-]{2,64})/g);
+  return parts.map((part, idx) =>
+    /^@[a-zA-Z0-9._-]{2,64}$/.test(part) ? (
+      <span
+        key={idx}
+        className="rounded bg-purple-500/10 px-1 py-0.5 font-semibold text-purple-600"
+      >
+        {part}
+      </span>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+}
+
 interface CommentsPanelProps {
   task: Activity;
   onRefreshTask: () => Promise<void>;
@@ -28,6 +45,7 @@ interface CommentsPanelProps {
 
 export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
   const { user } = useAuth();
+  const { currentWorkspace } = useWorkspace();
   const [commentContent, setCommentContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -37,6 +55,40 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
   const [editText, setEditText] = useState("");
 
   const comments = task.comments || [];
+
+  const mentionCandidates = useMemo(() => {
+    const match = commentContent.match(/(?:^|\s)@([a-zA-Z0-9._-]*)$/);
+    if (!match) return [];
+    const query = match[1].toLowerCase();
+    const members = currentWorkspace?.members || [];
+    return members
+      .filter((member) => member.status === "active" && member.user && member.user.id !== user?.id)
+      .map((member) => {
+        const u = member.user!;
+        const handle = (u.username || u.email.split("@")[0] || "").trim();
+        return {
+          id: u.id,
+          name: u.name || u.email,
+          email: u.email,
+          handle,
+        };
+      })
+      .filter(
+        (candidate) =>
+          candidate.handle &&
+          (!query ||
+            candidate.handle.toLowerCase().includes(query) ||
+            candidate.name.toLowerCase().includes(query) ||
+            candidate.email.toLowerCase().includes(query))
+      )
+      .slice(0, 6);
+  }, [commentContent, currentWorkspace?.members, user?.id]);
+
+  const applyMention = (handle: string) => {
+    setCommentContent((prev) =>
+      prev.replace(/(^|\s)@[a-zA-Z0-9._-]*$/, `$1@${handle} `)
+    );
+  };
 
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,7 +216,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
             </div>
           ) : (
             <p className="text-xs text-foreground/90 whitespace-pre-wrap">
-              {comment.content}
+              {renderContentWithMentions(comment.content)}
             </p>
           )}
 
@@ -238,7 +290,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
               <Input
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Viết câu trả lời..."
+                placeholder="Viết câu trả lời (gõ @tên để nhắc thành viên)..."
                 className="h-8 text-xs"
               />
               <Button
@@ -265,27 +317,53 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
 
   return (
     <div className="space-y-4 pt-1">
-      <form onSubmit={handleAddComment} className="flex gap-2">
-        <Input
-          placeholder="Viết bình luận hoặc thảo luận với đồng nghiệp..."
-          value={commentContent}
-          onChange={(e) => setCommentContent(e.target.value)}
-          disabled={isSubmitting}
-          className="text-xs h-9 bg-card"
-        />
-        <Button
-          type="submit"
-          disabled={isSubmitting || !commentContent.trim()}
-          className="h-9 px-3 gap-1.5 bg-purple-600 hover:bg-purple-700 text-white"
-        >
-          {isSubmitting ? (
-            <Loader2Icon className="size-3.5 animate-spin" />
-          ) : (
-            <SendIcon className="size-3.5" />
-          )}
-          <span>Gửi</span>
-        </Button>
-      </form>
+      <div className="relative">
+        <form onSubmit={handleAddComment} className="flex gap-2">
+          <Input
+            placeholder="Viết bình luận (gõ @ để nhắc thành viên)..."
+            value={commentContent}
+            onChange={(e) => setCommentContent(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Tab" && mentionCandidates.length > 0) {
+                e.preventDefault();
+                applyMention(mentionCandidates[0].handle);
+              }
+            }}
+            disabled={isSubmitting}
+            className="text-xs h-9 bg-card"
+          />
+          <Button
+            type="submit"
+            disabled={isSubmitting || !commentContent.trim()}
+            className="h-9 px-3 gap-1.5 bg-purple-600 hover:bg-purple-700 text-white"
+          >
+            {isSubmitting ? (
+              <Loader2Icon className="size-3.5 animate-spin" />
+            ) : (
+              <SendIcon className="size-3.5" />
+            )}
+            <span>Gửi</span>
+          </Button>
+        </form>
+
+        {mentionCandidates.length > 0 && (
+          <div className="absolute left-0 right-16 top-10 z-20 rounded-xl border bg-popover p-1 shadow-lg">
+            {mentionCandidates.map((candidate) => (
+              <button
+                key={candidate.id}
+                type="button"
+                onClick={() => applyMention(candidate.handle)}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-muted cursor-pointer"
+              >
+                <span className="font-medium truncate">{candidate.name}</span>
+                <span className="text-[11px] font-mono text-purple-600 ml-2 shrink-0">
+                  @{candidate.handle}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="space-y-2.5">
         {comments.length > 0 ? (

@@ -1,8 +1,8 @@
 export class ApiError extends Error {
   status: number;
-  data: any;
+  data: unknown;
 
-  constructor(message: string, status: number, data?: any) {
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -52,12 +52,15 @@ async function request<T>(
 
   const contentType = response.headers.get("content-type");
   const isJson = contentType && contentType.includes("application/json");
-  const data = isJson ? await response.json().catch(() => null) : await response.text();
+  const data: unknown = isJson
+    ? await response.json().catch(() => null)
+    : await response.text();
 
   if (!response.ok) {
+    const errPayload = data as { message?: string; errors?: unknown[] } | null;
     const errorMessage =
-      data?.message ||
-      (Array.isArray(data?.errors) ? data.errors.join(", ") : null) ||
+      errPayload?.message ||
+      (Array.isArray(errPayload?.errors) ? errPayload.errors.join(", ") : null) ||
       `HTTP Error ${response.status}`;
     throw new ApiError(errorMessage, response.status, data);
   }
@@ -83,14 +86,14 @@ export const apiClient = {
     return request<T>(url, { method: "GET" });
   },
 
-  post: <T>(endpoint: string, body?: any) => {
+  post: <T>(endpoint: string, body?: unknown) => {
     return request<T>(endpoint, {
       method: "POST",
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   },
 
-  patch: <T>(endpoint: string, body?: any) => {
+  patch: <T>(endpoint: string, body?: unknown) => {
     return request<T>(endpoint, {
       method: "PATCH",
       body: body !== undefined ? JSON.stringify(body) : undefined,

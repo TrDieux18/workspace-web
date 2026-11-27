@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { useWorkspace } from "@/contexts/workspace-context";
@@ -68,6 +68,25 @@ function DashboardContent() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const activeWorkspaceId = currentWorkspace?.id;
+  useEffect(() => {
+    if (!activeWorkspaceId) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onActivityChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ workspaceId?: string }>).detail;
+      if (detail?.workspaceId && detail.workspaceId !== activeWorkspaceId) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setRefreshTrigger((prev) => prev + 1);
+      }, 400);
+    };
+    window.addEventListener("crm:activity-changed", onActivityChanged);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("crm:activity-changed", onActivityChanged);
+    };
+  }, [activeWorkspaceId]);
 
   const handleSelectTask = (activity: Activity) => {
     setSelectedTaskId(activity.id);

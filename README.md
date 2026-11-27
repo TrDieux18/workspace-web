@@ -12,7 +12,7 @@ Giao diện web thế hệ mới cho hệ thống quản lý công việc, học
 ## Tính năng & Routes đã triển khai
 
 ### Xác thực, Công khai & Hồ sơ cá nhân
-- `/login`, `/signup`: Đăng nhập / đăng ký qua Email & Password (HTTP-only cookie session, bảo vệ route qua `src/proxy.ts`).
+- `/login`, `/signup`, `/forgot-password`, `/reset-password`: Đăng nhập / đăng ký và khôi phục mật khẩu qua Email + JWT (HTTP-only cookie session, bảo vệ route qua `src/proxy.ts`).
 - `/exam-public`: Tra cứu ngân hàng đề thi được chia sẻ công khai (không cần đăng nhập).
 - `/invite-members/[token]`: Trang xem thông tin và chấp nhận lời mời tham gia workspace.
 - `/feedback-event/[id]`: Biểu mẫu đánh giá sự kiện công khai cho sinh viên/khách mời.
@@ -113,3 +113,5 @@ yarn lint    # Kiểm tra code bằng ESLint
 - [x] **Phase 4**: Luồng mời thành viên `/invite-members/[token]`, tách tab `TaskDetailSheet`, `/feedback-event/[id]`, đồng bộ view settings
 - [x] **Phase 5**: Báo cáo Personal/Admin, Notification Preferences, Exam Schedules, Tenants & Cron Jobs UI
 - [x] **Phase 6**: Đối chiếu hợp đồng OpenAPI, BFF auto-refresh session (`apiClient` + `/api/auth/me` + `proxy.ts`), kiểm thử E2E & hoàn thiện tài liệu
+- [x] **Mở rộng Auth & Realtime**: Trang `/forgot-password`, `/reset-password`, proxy SSE `/api/events/stream` cho `NotificationBell` & Kanban live, và gợi ý `@mention` trong bình luận
+- [ ] **Định hướng tiếp theo**: Xem [ROADMAP_BACKLOG.md](../ROADMAP_BACKLOG.md)

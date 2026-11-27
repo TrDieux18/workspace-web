@@ -24,6 +24,7 @@ export interface WorkspaceMember {
   user?: {
     id: string;
     name?: string | null;
+    username?: string | null;
     email: string;
     avatar?: string | null;
   };

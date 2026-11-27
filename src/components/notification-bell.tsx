@@ -4,13 +4,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/auth-context";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { apiClient } from "@/lib/api-client";
 import { BellIcon, CheckCheckIcon, ClockIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,10 +22,22 @@ interface NotificationItem {
   createdAt: string;
 }
 
+interface WorkspaceActivityEventPayload {
+  action: "created" | "updated" | "moved" | "deleted" | "commented";
+  activityId: string;
+  workspaceId: string;
+  actorId: string;
+}
+
 export function NotificationBell() {
+  const { user } = useAuth();
+  const { currentWorkspace } = useWorkspace();
+  const currentUserId = user?.id;
+  const workspaceId = currentWorkspace?.id;
+
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLive, setIsLive] = useState<boolean>(false);
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -43,10 +53,78 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 60000); // 1 min poll
-    return () => clearInterval(interval);
-  }, [fetchNotifications]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchNotifications();
+      }
+    })();
+
+    const fallbackInterval = setInterval(() => {
+      void fetchNotifications();
+    }, 300_000);
+
+    if (!currentUserId || typeof EventSource === "undefined") {
+      return () => {
+        cancelled = true;
+        clearInterval(fallbackInterval);
+      };
+    }
+
+    const streamUrl = workspaceId
+      ? `/api/events/stream?workspaceId=${encodeURIComponent(workspaceId)}`
+      : "/api/events/stream";
+
+    const es = new EventSource(streamUrl);
+    es.onopen = () => {
+      if (!cancelled) setIsLive(true);
+    };
+    es.onerror = () => {
+      if (!cancelled) setIsLive(false);
+    };
+
+    es.addEventListener("notification", (event) => {
+      if (cancelled) return;
+      try {
+        const incoming = JSON.parse(
+          (event as MessageEvent<string>).data
+        ) as NotificationItem;
+        if (!incoming?.id) return;
+        setNotifications((prev) => {
+          if (prev.some((item) => item.id === incoming.id)) return prev;
+          return [incoming, ...prev].slice(0, 50);
+        });
+        if (!incoming.isRead) {
+          setUnreadCount((prev) => prev + 1);
+        }
+      } catch {
+        // Ignored
+      }
+    });
+
+    es.addEventListener("activity", (event) => {
+      if (cancelled) return;
+      try {
+        const payload = JSON.parse(
+          (event as MessageEvent<string>).data
+        ) as WorkspaceActivityEventPayload;
+        if (payload?.actorId && payload.actorId !== currentUserId) {
+          window.dispatchEvent(
+            new CustomEvent("crm:activity-changed", { detail: payload })
+          );
+        }
+      } catch {
+        // Ignored
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      setIsLive(false);
+      clearInterval(fallbackInterval);
+      es.close();
+    };
+  }, [fetchNotifications, currentUserId, workspaceId]);
 
   const handleMarkAsRead = async (id: string) => {
     try {
@@ -95,6 +173,15 @@ export function NotificationBell() {
         <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-sm">Thông báo</span>
+            {isLive && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600"
+                title="Đang nhận thông báo trực tiếp qua SSE"
+              >
+                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live
+              </span>
+            )}
             {unreadCount > 0 && (
               <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                 {unreadCount} mới
