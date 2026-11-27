@@ -10,9 +10,24 @@ export class ApiError extends Error {
   }
 }
 
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch("/api/auth/refresh", { method: "POST" })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
 async function request<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  hasRetried = false
 ): Promise<T> {
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const url = `/api/gateway${cleanEndpoint}`;
@@ -27,6 +42,13 @@ async function request<T>(
     ...options,
     headers,
   });
+
+  if (response.status === 401 && !hasRetried) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      return request<T>(endpoint, options, true);
+    }
+  }
 
   const contentType = response.headers.get("content-type");
   const isJson = contentType && contentType.includes("application/json");
@@ -75,8 +97,11 @@ export const apiClient = {
     });
   },
 
-  delete: <T>(endpoint: string) => {
-    return request<T>(endpoint, { method: "DELETE" });
+  delete: <T>(endpoint: string, body?: unknown) => {
+    return request<T>(endpoint, {
+      method: "DELETE",
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
   },
 
   upload: <T>(

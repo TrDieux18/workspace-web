@@ -3,7 +3,9 @@ import type { NextRequest } from "next/server";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get("accessToken")?.value;
+  const accessToken = request.cookies.get("accessToken")?.value;
+  const refreshToken = request.cookies.get("refreshToken")?.value;
+  const hasSession = Boolean(accessToken || refreshToken);
 
   if (pathname.startsWith("/api")) {
     return NextResponse.next();
@@ -13,14 +15,14 @@ export function proxy(request: NextRequest) {
   const isProtectedRoute = pathname.startsWith("/dashboard");
 
   // 1. If accessing protected route without token -> redirect to /login
-  if (isProtectedRoute && !token) {
+  if (isProtectedRoute && !hasSession) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  // 2. If accessing auth route with valid token -> redirect to /dashboard
-  if (isAuthRoute && token) {
+  // 2. If accessing auth route with active access token -> redirect to /dashboard
+  if (isAuthRoute && accessToken) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 

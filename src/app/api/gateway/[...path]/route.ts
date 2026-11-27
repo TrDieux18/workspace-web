@@ -20,7 +20,7 @@ async function proxyRequest(request: NextRequest, { params }: { params: Promise<
     }
 
     let body: BodyInit | null = null;
-    if (["POST", "PATCH", "PUT"].includes(request.method)) {
+    if (["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) {
       const rawBody = await request.arrayBuffer();
       if (rawBody.byteLength > 0) {
         body = rawBody;
