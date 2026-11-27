@@ -29,16 +29,19 @@ export function CalendarView({ onSelectTask, searchQuery }: CalendarViewProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState(new Date());
 
+  const workspaceId = currentWorkspace?.id;
+
   const fetchActivities = useCallback(async () => {
-    if (!currentWorkspace?.id) {
+    if (!workspaceId) {
       setActivities([]);
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
     try {
       const data = await apiClient.get<Activity[]>("/activities", {
-        workspaceId: currentWorkspace.id,
+        workspaceId,
       });
       setActivities(data || []);
     } catch (error) {
@@ -46,11 +49,13 @@ export function CalendarView({ onSelectTask, searchQuery }: CalendarViewProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [currentWorkspace?.id]);
+  }, [workspaceId]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchActivities();
+    const timer = window.setTimeout(() => {
+      void fetchActivities();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchActivities]);
 
   const year = currentDate.getFullYear();

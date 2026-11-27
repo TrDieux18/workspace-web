@@ -43,16 +43,19 @@ export function TaskListView({
   const [newTaskName, setNewTaskName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const workspaceId = currentWorkspace?.id;
+
   const fetchActivities = useCallback(async () => {
-    if (!currentWorkspace?.id) {
+    if (!workspaceId) {
       setActivities([]);
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
     try {
       const data = await apiClient.get<Activity[]>("/activities", {
-        workspaceId: currentWorkspace.id,
+        workspaceId,
       });
       setActivities(data || []);
     } catch (error) {
@@ -61,11 +64,13 @@ export function TaskListView({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [currentWorkspace?.id]);
+  }, [workspaceId]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchActivities();
+    const timer = window.setTimeout(() => {
+      void fetchActivities();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchActivities]);
 
   const toggleStageCollapse = (stageId: string) => {
@@ -85,7 +90,7 @@ export function TaskListView({
 
     const isCurrentlyCompleted = activity.status === "completed";
     let targetStageId = activity.stageId;
-    let newStatus = isCurrentlyCompleted ? "in_progress" : "completed";
+    const newStatus: Activity["status"] = isCurrentlyCompleted ? "in_progress" : "completed";
 
     // Nếu chuyển sang hoàn thành, tìm stage Done/Closed
     if (!isCurrentlyCompleted) {
@@ -106,7 +111,7 @@ export function TaskListView({
         a.id === activity.id
           ? {
               ...a,
-              status: newStatus as any,
+              status: newStatus,
               stageId: targetStageId,
             }
           : a

@@ -40,16 +40,19 @@ export default function MyTasksPage() {
     "assigned" | "today" | "upcoming" | "overdue" | "completed"
   >("assigned");
 
+  const workspaceId = currentWorkspace?.id;
+
   const fetchActivities = useCallback(async () => {
-    if (!currentWorkspace?.id) {
+    if (!workspaceId) {
       setActivities([]);
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
     try {
       const data = await apiClient.get<Activity[]>("/activities", {
-        workspaceId: currentWorkspace.id,
+        workspaceId,
       });
       setActivities(data || []);
     } catch (err) {
@@ -57,11 +60,13 @@ export default function MyTasksPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentWorkspace?.id]);
+  }, [workspaceId]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchActivities();
+    const timer = window.setTimeout(() => {
+      void fetchActivities();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchActivities]);
 
   const now = new Date();

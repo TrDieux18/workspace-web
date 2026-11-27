@@ -63,16 +63,19 @@ export default function StagesPage() {
 
   const [deleteStage, setDeleteStage] = useState<Stage | null>(null);
 
+  const workspaceId = currentWorkspace?.id;
+
   const fetchStages = useCallback(async () => {
-    if (!currentWorkspace?.id) {
+    if (!workspaceId) {
       setStages([]);
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
     try {
       const data = await apiClient.get<Stage[]>("/stages", {
-        workspaceId: currentWorkspace.id,
+        workspaceId,
       });
       setStages(data || []);
     } catch (err) {
@@ -80,11 +83,13 @@ export default function StagesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentWorkspace?.id]);
+  }, [workspaceId]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchStages();
+    const timer = window.setTimeout(() => {
+      void fetchStages();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchStages]);
 
   const handleCreateStage = async () => {

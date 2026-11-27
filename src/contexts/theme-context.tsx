@@ -21,7 +21,6 @@ const STORAGE_KEY = "clickup_theme";
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("system");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
-  const [mounted, setMounted] = useState(false);
 
   // Apply theme to document element
   const applyTheme = useCallback((targetTheme: Theme) => {
@@ -49,11 +48,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Initialize from localStorage
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
-    const initialTheme = saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
-    setThemeState(initialTheme);
-    applyTheme(initialTheme);
-    setMounted(true);
+    const timer = window.setTimeout(() => {
+      const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
+      const initialTheme =
+        saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
+      setThemeState(initialTheme);
+      applyTheme(initialTheme);
+    }, 0);
 
     // Listener for system preference changes
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -65,7 +66,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
 
     mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
+    return () => {
+      window.clearTimeout(timer);
+      mediaQuery.removeEventListener("change", handleChange);
+    };
   }, [applyTheme]);
 
   const setTheme = useCallback(

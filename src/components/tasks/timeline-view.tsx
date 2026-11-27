@@ -43,16 +43,19 @@ export function TimelineView({ onSelectTask, searchQuery }: TimelineViewProps) {
   const [baseDate, setBaseDate] = useState<Date>(new Date());
   const [viewDaysCount, setViewDaysCount] = useState<number>(14); // 14 days window
 
+  const workspaceId = currentWorkspace?.id;
+
   const fetchActivities = useCallback(async () => {
-    if (!currentWorkspace?.id) {
+    if (!workspaceId) {
       setActivities([]);
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
     try {
       const data = await apiClient.get<Activity[]>("/activities", {
-        workspaceId: currentWorkspace.id,
+        workspaceId,
       });
       setActivities(data || []);
     } catch (error) {
@@ -60,11 +63,13 @@ export function TimelineView({ onSelectTask, searchQuery }: TimelineViewProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [currentWorkspace?.id]);
+  }, [workspaceId]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchActivities();
+    const timer = window.setTimeout(() => {
+      void fetchActivities();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchActivities]);
 
   // Generate date columns
