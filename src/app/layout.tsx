@@ -16,8 +16,10 @@ const inter = Inter({
   display: 'swap',
 });
 
+const appName = process.env.NEXT_PUBLIC_APP_NAME || "CRM Workspace";
+
 export const metadata: Metadata = {
-  title: 'ClickUp Clone — Modern Project Management',
+  title: `${appName} — Modern Project Management`,
   description: 'Productivity workspace for managing projects, tasks, teams, and workflows',
 };
 

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const API_GATEWAY_URL =
-  process.env.API_GATEWAY_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:3000/api/v1";
+import {
+  getAccessCookieMaxAge,
+  getApiGatewayUrl,
+  getRefreshCookieMaxAge,
+  isSecureCookie,
+} from "@/lib/server-env";
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const response = await fetch(`${API_GATEWAY_URL}/auth/refresh`, {
+    const response = await fetch(`${getApiGatewayUrl()}/auth/refresh`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -46,21 +47,23 @@ export async function POST(request: NextRequest) {
       accessToken: data.accessToken,
     });
 
+    const secure = isSecureCookie();
+
     res.cookies.set("accessToken", data.accessToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure,
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24, // 1 day
+      maxAge: getAccessCookieMaxAge(),
     });
 
     if (data.refreshToken) {
       res.cookies.set("refreshToken", data.refreshToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure,
         sameSite: "lax",
         path: "/",
-        maxAge: 60 * 60 * 24 * 30, // 30 days
+        maxAge: getRefreshCookieMaxAge(),
       });
     }
 

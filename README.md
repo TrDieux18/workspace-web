@@ -63,11 +63,15 @@ src/
    ```
 
 2. **Cấu hình biến môi trường**:
-   Tạo file `.env.local` ở thư mục gốc của `crm-fe-v2`:
-   ```env
-   API_GATEWAY_URL=http://localhost:3000/api/v1
-   NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1
+   Sao chép `.env.example` thành `.env.local` ở thư mục gốc của `crm-fe-v2`:
+   ```bash
+   cp .env.example .env.local
    ```
+   Các biến môi trường chính:
+   - `API_GATEWAY_URL`: URL nội bộ/server-side tới `api-gateway` (mặc định `http://localhost:3000/api/v1`, dùng bởi BFF proxy & `/api/auth/*`).
+   - `COOKIE_SECURE`: Ghi đè cờ `Secure` cho HTTP-only cookies (`false` khi test HTTP local, để trống để tự bật khi `NODE_ENV=production`).
+   - `AUTH_ACCESS_COOKIE_MAX_AGE` / `AUTH_REFRESH_COOKIE_MAX_AGE`: Thời hạn cookie JWT tính bằng giây (`86400` / `2592000`).
+   - `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_URL`: Tên app, URL frontend (`http://localhost:3002`) và fallback API URL phía client.
 
 3. **Khởi chạy development server** (mặc định chạy cổng `3002`):
    ```bash
@@ -95,7 +99,7 @@ yarn lint    # Kiểm tra code bằng ESLint
 
 - [x] **Phase 1**: BFF Proxy hỗ trợ binary/upload, `apiClient.upload()`, `usePermissions()` RBAC hook, trang `/dashboard/profile`
 - [x] **Phase 2**: Trang `/dashboard/users` (Import/Export Excel, RBAC) & `/dashboard/semesters` (Blocks, active banner)
-- [ ] **Phase 3**: Upload file Cloudinary, nâng cấp Docs, Exam Bank & `/exam-public`
-- [ ] **Phase 4**: Luồng mời thành viên `/invite-members/[token]`, tách tab `TaskDetailSheet`, `/feedback-event/[id]`, đồng bộ view settings
-- [ ] **Phase 5**: Báo cáo Personal/Admin, Notification Preferences, Exam Schedules & Tenants
+- [x] **Phase 3**: Upload file Cloudinary, nâng cấp Docs, Exam Bank & `/exam-public`
+- [x] **Phase 4**: Luồng mời thành viên `/invite-members/[token]`, tách tab `TaskDetailSheet`, `/feedback-event/[id]`, đồng bộ view settings
+- [x] **Phase 5**: Báo cáo Personal/Admin, Notification Preferences, Exam Schedules & Tenants
 - [ ] **Phase 6**: Kiểm thử tích hợp toàn phần & tối ưu hiệu năng

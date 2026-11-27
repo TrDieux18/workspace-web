@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const API_GATEWAY_URL =
-  process.env.API_GATEWAY_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:3000/api/v1";
+import { getApiGatewayUrl } from "@/lib/server-env";
 
 async function proxyRequest(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   try {
     const { path } = await params;
     const targetPath = path.join("/");
     const search = request.nextUrl.search;
-    const targetUrl = `${API_GATEWAY_URL}/${targetPath}${search}`;
+    const targetUrl = `${getApiGatewayUrl()}/${targetPath}${search}`;
 
     const accessToken = request.cookies.get("accessToken")?.value;
 

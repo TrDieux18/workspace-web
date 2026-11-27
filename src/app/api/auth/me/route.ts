@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const API_GATEWAY_URL =
-  process.env.API_GATEWAY_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:3000/api/v1";
+import { getApiGatewayUrl } from "@/lib/server-env";
 
 export async function GET(request: NextRequest) {
   try {
@@ -16,7 +12,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const response = await fetch(`${API_GATEWAY_URL}/auth/me`, {
+    const response = await fetch(`${getApiGatewayUrl()}/auth/me`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${accessToken}`,
