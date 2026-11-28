@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/contexts/i18n-context";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -43,6 +42,7 @@ interface TenantItem {
 
 export default function TenantsPage() {
   const { isSuperAdmin } = usePermissions();
+  const { t, tr } = useI18n();
 
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [search, setSearch] = useState("");
@@ -156,11 +156,9 @@ export default function TenantsPage() {
   };
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         <DashboardHeader
-          breadcrumbs={[{ label: "Quản lý Đơn vị (Tenants)" }]}
+          breadcrumbs={[{ label: t("nav.tenants") }]}
           actions={
             isSuperAdmin ? (
               <Button
@@ -169,7 +167,7 @@ export default function TenantsPage() {
                 className="gap-1.5 text-xs bg-purple-600 hover:bg-purple-700 text-white"
               >
                 <PlusIcon className="size-3.5" />
-                <span>Thêm đơn vị</span>
+                <span>{tr("Thêm đơn vị", "Add Tenant")}</span>
               </Button>
             ) : null
           }
@@ -181,9 +179,14 @@ export default function TenantsPage() {
               <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
                 <ShieldAlertIcon className="size-6" />
               </div>
-              <h2 className="text-lg font-bold">Không có quyền truy cập</h2>
+              <h2 className="text-lg font-bold">
+                {tr("Không có quyền truy cập", "Access Denied")}
+              </h2>
               <p className="text-sm text-muted-foreground">
-                Chỉ tài khoản SUPERADMIN mới được phép quản lý các đơn vị (Tenants).
+                {tr(
+                  "Chỉ tài khoản SUPERADMIN mới được phép quản lý các đơn vị (Tenants).",
+                  "Only SUPERADMIN accounts can manage tenants."
+                )}
               </p>
             </div>
           ) : (
@@ -195,10 +198,13 @@ export default function TenantsPage() {
                   </div>
                   <div>
                     <h2 className="text-lg font-bold tracking-tight">
-                      Đơn vị / Cơ sở ({tenants.length})
+                      {tr("Đơn vị / Cơ sở", "Tenants / Campuses")} ({tenants.length})
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      Quản lý các đơn vị trực thuộc hệ thống (Shared-Schema Tenancy).
+                      {tr(
+                        "Quản lý các đơn vị trực thuộc hệ thống (Shared-Schema Tenancy).",
+                        "Manage organization tenants (Shared-Schema Tenancy)."
+                      )}
                     </p>
                   </div>
                 </div>
@@ -208,7 +214,7 @@ export default function TenantsPage() {
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Tìm mã, tên, địa chỉ..."
+                    placeholder={tr("Tìm mã, tên, địa chỉ...", "Search code, name, address...")}
                     className="pl-8 h-8 text-xs"
                   />
                 </div>
@@ -221,7 +227,7 @@ export default function TenantsPage() {
                   </div>
                 ) : tenants.length === 0 ? (
                   <div className="p-12 text-center text-xs text-muted-foreground">
-                    Chưa có đơn vị nào.
+                    {tr("Chưa có đơn vị nào.", "No tenants found.")}
                   </div>
                 ) : (
                   tenants.map((tenant) => (
@@ -297,7 +303,9 @@ export default function TenantsPage() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>
-                {editingTenant ? "Cập nhật đơn vị" : "Tạo đơn vị mới"}
+                {editingTenant
+                  ? tr("Cập nhật đơn vị", "Update Tenant")
+                  : tr("Tạo đơn vị mới", "Create Tenant")}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSave} className="space-y-3 text-xs">
@@ -308,7 +316,7 @@ export default function TenantsPage() {
               )}
 
               <div className="space-y-1">
-                <Label>Mã đơn vị *</Label>
+                <Label>{tr("Mã đơn vị *", "Tenant Code *")}</Label>
                 <Input
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
@@ -319,28 +327,28 @@ export default function TenantsPage() {
               </div>
 
               <div className="space-y-1">
-                <Label>Tên đơn vị *</Label>
+                <Label>{tr("Tên đơn vị *", "Tenant Name *")}</Label>
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Học viện Công nghệ Bưu chính Viễn thông - Cơ sở Hà Nội"
+                  placeholder="PTIT - Hanoi Campus"
                   required
                   disabled={isSaving}
                 />
               </div>
 
               <div className="space-y-1">
-                <Label>Địa chỉ</Label>
+                <Label>{tr("Địa chỉ", "Address")}</Label>
                 <Input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Số 13 Trịnh Văn Bô..."
+                  placeholder={tr("Số 13 Trịnh Văn Bô...", "Campus address...")}
                   disabled={isSaving}
                 />
               </div>
 
               <div className="space-y-1">
-                <Label>Trạng thái</Label>
+                <Label>{tr("Trạng thái", "Status")}</Label>
                 <Select
                   value={status}
                   onValueChange={(val) =>
@@ -349,9 +357,9 @@ export default function TenantsPage() {
                   disabled={isSaving}
                   className="h-9 bg-card"
                   options={[
-                    { value: "active", label: "active" },
-                    { value: "inactive", label: "inactive" },
-                    { value: "pending", label: "pending" },
+                    { value: "active", label: tr("Hoạt động (active)", "active") },
+                    { value: "inactive", label: tr("Tạm khóa (inactive)", "inactive") },
+                    { value: "pending", label: tr("Chờ duyệt (pending)", "pending") },
                   ]}
                 />
               </div>
@@ -362,7 +370,7 @@ export default function TenantsPage() {
                   variant="outline"
                   onClick={() => setDialogOpen(false)}
                 >
-                  Hủy
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -370,13 +378,12 @@ export default function TenantsPage() {
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                 >
                   {isSaving && <Loader2Icon className="size-3.5 animate-spin mr-1" />}
-                  Lưu
+                  {t("common.save")}
                 </Button>
               </DialogFooter>
             </form>
           </DialogContent>
         </Dialog>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

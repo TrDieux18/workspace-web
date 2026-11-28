@@ -54,7 +54,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 
 interface TaskDetailSheetProps {
   activityId: string | null;
@@ -72,7 +72,7 @@ export function TaskDetailSheet({
   onTaskUpdated,
 }: TaskDetailSheetProps) {
   const { currentWorkspace } = useWorkspace();
-  const { t } = useI18n();
+  const { t, tr, locale } = useI18n();
 
   const [subTaskOverrideId, setSubTaskOverrideId] = useState<string | null>(null);
   const activeTaskId = subTaskOverrideId || activityId;
@@ -332,7 +332,9 @@ export function TaskDetailSheet({
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-12">
           <Loader2Icon className="size-8 animate-spin text-purple-600" />
-          <span className="text-xs text-muted-foreground">Đang tải chi tiết công việc...</span>
+          <span className="text-xs text-muted-foreground">
+            {tr("Đang tải chi tiết công việc...", "Loading task details...")}
+          </span>
         </div>
       );
     }
@@ -351,7 +353,7 @@ export function TaskDetailSheet({
                 className="h-7 px-2 text-xs gap-1"
               >
                 <ArrowLeftIcon className="size-3.5" />
-                Task cha
+                {tr("Task cha", "Parent task")}
               </Button>
             )}
             <span className="text-xs text-muted-foreground hidden sm:inline">
@@ -371,7 +373,9 @@ export function TaskDetailSheet({
                   className="size-2 rounded-full shrink-0"
                   style={{ backgroundColor: currentStage?.color || "#8B5CF6" }}
                 />
-                <span>{currentStage?.title || t("tasks.status")}</span>
+                <span>
+                  {currentStage ? localizeStageTitle(currentStage, locale) : t("tasks.status")}
+                </span>
                 <ChevronDownIcon className="size-3 text-muted-foreground ml-0.5" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48 p-1">
@@ -390,7 +394,9 @@ export function TaskDetailSheet({
                           className="size-2 rounded-full"
                           style={{ backgroundColor: s.color || "#8B5CF6" }}
                         />
-                        <span className={cn(s.id === stageId && "font-bold")}>{s.title}</span>
+                        <span className={cn(s.id === stageId && "font-bold")}>
+                          {localizeStageTitle(s, locale)}
+                        </span>
                       </div>
                       {s.id === stageId && <CheckIcon className="size-3.5 text-purple-600" />}
                     </DropdownMenuItem>
@@ -483,7 +489,7 @@ export function TaskDetailSheet({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Tiêu đề công việc..."
+              placeholder={t("tasks.taskNamePlaceholder")}
               className="text-xl font-bold border-transparent hover:border-border focus:border-purple-600 px-2 h-auto py-1.5 shadow-none"
             />
 
@@ -491,30 +497,30 @@ export function TaskDetailSheet({
             <div className="flex flex-wrap border-b text-xs font-semibold text-muted-foreground gap-1">
               {(
                 [
-                  { id: "details", label: "Chi tiết", icon: CheckSquareIcon },
+                  { id: "details", label: tr("Chi tiết", "Details"), icon: CheckSquareIcon },
                   {
                     id: "files",
-                    label: `Tệp & Link (${(task.files?.length || 0) + (task.links?.length || 0)})`,
+                    label: `${tr("Tệp & Link", "Files & Links")} (${(task.files?.length || 0) + (task.links?.length || 0)})`,
                     icon: PaperclipIcon,
                   },
                   {
                     id: "comments",
-                    label: `Bình luận (${task.comments?.length || 0})`,
+                    label: `${t("tasks.comments")} (${task.comments?.length || 0})`,
                     icon: MessageSquareIcon,
                   },
                   {
                     id: "feedback",
-                    label: "Phản hồi",
+                    label: tr("Phản hồi", "Feedback"),
                     icon: MessageSquarePlusIcon,
                   },
                   {
                     id: "people",
-                    label: `Nhân sự (${task.assignees?.length || 0})`,
+                    label: `${tr("Nhân sự", "People")} (${task.assignees?.length || 0})`,
                     icon: UsersIcon,
                   },
                   {
                     id: "activity",
-                    label: `Lịch sử (${task.logs?.length || 0})`,
+                    label: `${tr("Lịch sử", "Activity")} (${task.logs?.length || 0})`,
                     icon: HistoryIcon,
                   },
                 ] as const
@@ -557,7 +563,7 @@ export function TaskDetailSheet({
                 {/* Subtasks */}
                 <div className="space-y-2">
                   <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
-                    Công việc con (Sub-tasks)
+                    {tr("Công việc con (Sub-tasks)", "Sub-tasks")}
                   </span>
                   <SubtasksPanel
                     task={task}
@@ -726,7 +732,9 @@ export function TaskDetailSheet({
                           {log.message || log.action}
                         </p>
                         <span className="text-[11px] text-muted-foreground">
-                          {new Date(log.createdAt).toLocaleString("vi-VN")}
+                          {new Date(log.createdAt).toLocaleString(
+                            locale === "vi" ? "vi-VN" : "en-US"
+                          )}
                         </span>
                       </div>
                     </div>
@@ -747,25 +755,25 @@ export function TaskDetailSheet({
             </span>
 
             <div className="space-y-1.5">
-              <label className="font-semibold">Loại hoạt động</label>
+              <label className="font-semibold">{tr("Loại hoạt động", "Activity Type")}</label>
               <Select
                 value={type}
                 onValueChange={(val) => setType(val as ActivityType)}
                 options={[
-                  { value: "task", label: "Công việc (Task)" },
-                  { value: "event", label: "Sự kiện (Event)" },
+                  { value: "task", label: tr("Công việc (Task)", "Task") },
+                  { value: "event", label: tr("Sự kiện (Event)", "Event") },
                 ]}
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="font-semibold">Danh mục</label>
+              <label className="font-semibold">{tr("Danh mục", "Category")}</label>
               <Select
                 value={categoryId}
                 onValueChange={setCategoryId}
-                placeholder="-- Không chọn --"
+                placeholder={tr("-- Không chọn --", "-- None --")}
                 options={[
-                  { value: "", label: "-- Không chọn --" },
+                  { value: "", label: tr("-- Không chọn --", "-- None --") },
                   ...categories.map((cat) => ({
                     value: cat.id,
                     label: cat.name,
@@ -775,13 +783,13 @@ export function TaskDetailSheet({
             </div>
 
             <div className="space-y-1.5">
-              <label className="font-semibold">Học kỳ</label>
+              <label className="font-semibold">{tr("Học kỳ", "Semester")}</label>
               <Select
                 value={semesterId}
                 onValueChange={setSemesterId}
-                placeholder="-- Không gắn học kỳ --"
+                placeholder={tr("-- Không gắn học kỳ --", "-- No semester --")}
                 options={[
-                  { value: "", label: "-- Không gắn học kỳ --" },
+                  { value: "", label: tr("-- Không gắn học kỳ --", "-- No semester --") },
                   ...semesters.map((sem) => ({
                     value: sem.id,
                     label: sem.name,
@@ -793,7 +801,7 @@ export function TaskDetailSheet({
             <div className="space-y-1.5">
               <label className="font-semibold flex items-center gap-1.5">
                 <CalendarIcon className="size-3.5 text-purple-600" />
-                Thời gian bắt đầu
+                {t("tasks.startDate")}
               </label>
               <Input
                 type="datetime-local"
@@ -817,13 +825,15 @@ export function TaskDetailSheet({
             </div>
 
             <div className="space-y-1.5">
-              <label className="font-semibold">Thời gian ước tính (phút)</label>
+              <label className="font-semibold">
+                {tr("Thời gian ước tính (phút)", "Estimated Time (min)")}
+              </label>
               <Input
                 type="number"
                 min={0}
                 value={estimateTime}
                 onChange={(e) => setEstimateTime(e.target.value)}
-                placeholder="VD: 120"
+                placeholder={tr("VD: 120", "e.g., 120")}
                 className="h-8 text-xs bg-background"
               />
             </div>
@@ -831,19 +841,19 @@ export function TaskDetailSheet({
             {type === "event" && (
               <div className="space-y-3 rounded-xl border bg-background p-3">
                 <span className="text-[11px] font-bold uppercase text-purple-600 block">
-                  Thông tin Sự kiện
+                  {tr("Thông tin Sự kiện", "Event Details")}
                 </span>
                 <div className="space-y-1">
-                  <label className="font-medium">Địa điểm</label>
+                  <label className="font-medium">{tr("Địa điểm", "Location")}</label>
                   <Input
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Hội trường / Phòng..."
+                    placeholder={tr("Hội trường / Phòng...", "Hall / Room...")}
                     className="h-8 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-medium">Link trực tuyến</label>
+                  <label className="font-medium">{tr("Link trực tuyến", "Online Link")}</label>
                   <Input
                     value={onlineLink}
                     onChange={(e) => setOnlineLink(e.target.value)}
@@ -853,7 +863,7 @@ export function TaskDetailSheet({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <label className="font-medium">Số GV</label>
+                    <label className="font-medium">{tr("Số GV", "Lecturers")}</label>
                     <Input
                       type="number"
                       min={0}
@@ -863,7 +873,7 @@ export function TaskDetailSheet({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="font-medium">Số SV</label>
+                    <label className="font-medium">{tr("Số SV", "Students")}</label>
                     <Input
                       type="number"
                       min={0}
@@ -879,7 +889,7 @@ export function TaskDetailSheet({
                     checked={mandatory}
                     onChange={(e) => setMandatory(e.target.checked)}
                   />
-                  <span>Bắt buộc tham gia</span>
+                  <span>{tr("Bắt buộc tham gia", "Mandatory attendance")}</span>
                 </label>
               </div>
             )}

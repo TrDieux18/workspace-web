@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -51,7 +52,7 @@ export function DashboardHeader({
           <BreadcrumbList className="text-xs flex-nowrap">
             <BreadcrumbItem className="hidden sm:inline-flex min-w-0">
               <BreadcrumbLink
-                href="/dashboard"
+                render={<Link href="/dashboard" />}
                 className="truncate max-w-[120px] lg:max-w-[200px] block"
               >
                 {currentWorkspace?.name || "Workspace"}
@@ -73,7 +74,7 @@ export function DashboardHeader({
                           </BreadcrumbPage>
                         ) : (
                           <BreadcrumbLink
-                            href={b.href || "#"}
+                            render={<Link href={b.href || "#"} />}
                             className="truncate max-w-[120px]"
                           >
                             {b.label}

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useTheme } from "@/contexts/theme-context";
+import { useI18n } from "@/contexts/i18n-context";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,7 @@ import { SunIcon, MoonIcon, LaptopIcon, CheckIcon } from "lucide-react";
 
 export function ThemeToggle() {
   const { theme, resolvedTheme, setTheme } = useTheme();
+  const { tr } = useI18n();
 
   return (
     <DropdownMenu>
@@ -22,7 +24,7 @@ export function ThemeToggle() {
             variant="ghost"
             size="icon"
             className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
-            title="Giao diện (Theme)"
+            title={tr("Giao diện", "Theme")}
           />
         }
       >
@@ -40,7 +42,7 @@ export function ThemeToggle() {
         >
           <div className="flex items-center gap-2">
             <SunIcon className="size-3.5 text-amber-500" />
-            <span>Sáng (Light)</span>
+            <span>{tr("Sáng", "Light")}</span>
           </div>
           {theme === "light" && <CheckIcon className="size-3.5 text-purple-600" />}
         </DropdownMenuItem>
@@ -51,7 +53,7 @@ export function ThemeToggle() {
         >
           <div className="flex items-center gap-2">
             <MoonIcon className="size-3.5 text-purple-400" />
-            <span>Tối (Dark)</span>
+            <span>{tr("Tối", "Dark")}</span>
           </div>
           {theme === "dark" && <CheckIcon className="size-3.5 text-purple-600" />}
         </DropdownMenuItem>
@@ -62,7 +64,7 @@ export function ThemeToggle() {
         >
           <div className="flex items-center gap-2">
             <LaptopIcon className="size-3.5 text-muted-foreground" />
-            <span>Hệ thống (Auto)</span>
+            <span>{tr("Hệ thống", "System")}</span>
           </div>
           {theme === "system" && <CheckIcon className="size-3.5 text-purple-600" />}
         </DropdownMenuItem>

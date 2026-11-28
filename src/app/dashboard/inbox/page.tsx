@@ -2,9 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useWorkspace } from "@/contexts/workspace-context";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,7 +41,7 @@ interface NotificationItem {
 
 export default function InboxPage() {
   const { currentWorkspace } = useWorkspace();
-  const { t, locale } = useI18n();
+  const { t, tr, locale } = useI18n();
   const { canSendReminders } = usePermissions();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -178,9 +176,7 @@ export default function InboxPage() {
   });
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         <DashboardHeader
           breadcrumbs={[
             { label: currentWorkspace?.name || "Workspace", href: "/dashboard" },
@@ -198,7 +194,7 @@ export default function InboxPage() {
                   className="gap-1.5 text-xs bg-purple-600 hover:bg-purple-700 text-white"
                 >
                   <BellPlusIcon className="size-3.5" />
-                  <span className="hidden sm:inline">Gửi nhắc nhở</span>
+                  <span className="hidden sm:inline">{tr("Gửi nhắc nhở", "Send Reminder")}</span>
                 </Button>
               )}
               {unreadCount > 0 && (
@@ -220,7 +216,7 @@ export default function InboxPage() {
                   className="gap-1.5 text-xs text-rose-600 hover:text-rose-700"
                 >
                   <Trash2Icon className="size-3.5" />
-                  <span className="hidden sm:inline">Xóa hết</span>
+                  <span className="hidden sm:inline">{tr("Xóa hết", "Clear all")}</span>
                 </Button>
               )}
             </div>
@@ -373,10 +369,13 @@ export default function InboxPage() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <MailCheckIcon className="size-4 text-purple-600" />
-                Gửi nhắc nhở tới thành viên
+                {tr("Gửi nhắc nhở tới thành viên", "Send Reminder to Members")}
               </DialogTitle>
               <DialogDescription>
-                Tạo thông báo trong hộp thư đến và gửi email nhắc nhở qua Resend.
+                {tr(
+                  "Tạo thông báo trong hộp thư đến và gửi email nhắc nhở qua Resend.",
+                  "Create inbox notifications and send reminder emails via Resend."
+                )}
               </DialogDescription>
             </DialogHeader>
 
@@ -388,7 +387,7 @@ export default function InboxPage() {
               )}
 
               <div className="space-y-1.5">
-                <Label>Chọn người nhận *</Label>
+                <Label>{tr("Chọn người nhận *", "Recipients *")}</Label>
                 <div className="max-h-36 overflow-y-auto rounded-lg border p-2 space-y-1">
                   {members.map((m) => (
                     <label
@@ -412,25 +411,25 @@ export default function InboxPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="rem-title">Tiêu đề *</Label>
+                <Label htmlFor="rem-title">{tr("Tiêu đề *", "Subject *")}</Label>
                 <Input
                   id="rem-title"
                   value={reminderTitle}
                   onChange={(e) => setReminderTitle(e.target.value)}
-                  placeholder="Nhắc nhở hoàn thiện báo cáo tuần..."
+                  placeholder={tr("Nhắc nhở hoàn thiện báo cáo tuần...", "Reminder to finish weekly report...")}
                   required
                   disabled={isSendingReminder}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="rem-msg">Nội dung *</Label>
+                <Label htmlFor="rem-msg">{tr("Nội dung *", "Message *")}</Label>
                 <textarea
                   id="rem-msg"
                   rows={3}
                   value={reminderMessage}
                   onChange={(e) => setReminderMessage(e.target.value)}
-                  placeholder="Vui lòng kiểm tra và cập nhật tiến độ trước 17:00..."
+                  placeholder={tr("Vui lòng kiểm tra và cập nhật tiến độ trước 17:00...", "Please review and update progress before 17:00...")}
                   required
                   disabled={isSendingReminder}
                   className="w-full rounded-lg border border-input bg-card px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-purple-600"
@@ -443,7 +442,7 @@ export default function InboxPage() {
                   checked={sendEmail}
                   onChange={(e) => setSendEmail(e.target.checked)}
                 />
-                <span>Gửi kèm email thông báo qua Resend</span>
+                <span>{tr("Gửi kèm email thông báo qua Resend", "Also send notification email via Resend")}</span>
               </label>
 
               <DialogFooter>
@@ -452,7 +451,7 @@ export default function InboxPage() {
                   variant="outline"
                   onClick={() => setReminderOpen(false)}
                 >
-                  Đóng
+                  {t("common.close")}
                 </Button>
                 <Button
                   type="submit"
@@ -469,13 +468,12 @@ export default function InboxPage() {
                   ) : (
                     <SendIcon className="size-3.5" />
                   )}
-                  Gửi nhắc nhở
+                  {tr("Gửi nhắc nhở", "Send Reminder")}
                 </Button>
               </DialogFooter>
             </form>
           </DialogContent>
         </Dialog>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

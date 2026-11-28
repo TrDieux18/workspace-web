@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Activity, ActivityProgress } from "@/types/activity";
+import { useI18n } from "@/contexts/i18n-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ export function SubtasksPanel({
   onRefreshTask,
   onSelectSubTask,
 }: SubtasksPanelProps) {
+  const { tr } = useI18n();
   const [title, setTitle] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -75,7 +77,7 @@ export function SubtasksPanel({
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold flex items-center gap-1.5">
               <ListTodoIcon className="size-3.5 text-purple-600" />
-              Tiến độ tổng thể
+              {tr("Tiến độ tổng thể", "Overall Progress")}
             </span>
             <span className="font-bold text-purple-600">{progress.percentage}%</span>
           </div>
@@ -135,7 +137,7 @@ export function SubtasksPanel({
           })
         ) : (
           <div className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
-            Chưa có công việc con nào.
+            {tr("Chưa có công việc con nào.", "No sub-tasks yet.")}
           </div>
         )}
       </div>
@@ -144,7 +146,7 @@ export function SubtasksPanel({
         <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Thêm công việc con..."
+          placeholder={tr("Thêm công việc con...", "Add a sub-task...")}
           disabled={isCreating}
           className="h-8 text-xs"
         />
@@ -159,7 +161,7 @@ export function SubtasksPanel({
           ) : (
             <PlusIcon className="size-3.5" />
           )}
-          Thêm
+          {tr("Thêm", "Add")}
         </Button>
       </form>
     </div>

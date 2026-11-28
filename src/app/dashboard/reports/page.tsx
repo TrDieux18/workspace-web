@@ -6,11 +6,9 @@ import { useAuth } from "@/contexts/auth-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Activity } from "@/types/activity";
 import { apiClient } from "@/lib/api-client";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 import {
   BarChart,
   Bar,
@@ -48,7 +46,7 @@ export default function ReportsPage() {
   const { user } = useAuth();
   const { isAdmin, isWorkspaceAdmin } = usePermissions();
   const { currentWorkspace } = useWorkspace();
-  const { t, locale } = useI18n();
+  const { t, tr, locale } = useI18n();
 
   const canViewTeam = isAdmin || isWorkspaceAdmin;
   const [scope, setScope] = useState<"personal" | "team">("team");
@@ -128,7 +126,7 @@ export default function ReportsPage() {
 
   const stages = currentWorkspace?.stages || [];
   const statusData = stages.map((s) => ({
-    name: s.title,
+    name: localizeStageTitle(s, locale),
     count: scopedActivities.filter((a) => a.stageId === s.id).length,
     color: s.color || "#8B5CF6",
   }));
@@ -236,9 +234,7 @@ export default function ReportsPage() {
     .slice(0, 5);
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         <DashboardHeader
           breadcrumbs={[
             { label: currentWorkspace?.name || "Workspace", href: "/dashboard" },
@@ -258,7 +254,7 @@ export default function ReportsPage() {
                         : "text-muted-foreground"
                     )}
                   >
-                    Nhóm (Admin)
+                    {tr("Nhóm (Admin)", "Team (Admin)")}
                   </button>
                   <button
                     type="button"
@@ -270,7 +266,7 @@ export default function ReportsPage() {
                         : "text-muted-foreground"
                     )}
                   >
-                    Cá nhân
+                    {tr("Cá nhân", "Personal")}
                   </button>
                 </div>
               )}
@@ -296,15 +292,16 @@ export default function ReportsPage() {
             <div>
               <h2 className="text-xl font-bold tracking-tight text-foreground">
                 {effectiveScope === "team"
-                  ? "Báo cáo Tổng quan Đội ngũ"
-                  : "Báo cáo Năng suất Cá nhân"}
+                  ? tr("Báo cáo Tổng quan Đội ngũ", "Team Overview Report")
+                  : tr("Báo cáo Năng suất Cá nhân", "Personal Productivity Report")}
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {t("dashboard.realtimeMetrics")} ({currentWorkspace?.name})
               </p>
             </div>
             <span className="text-xs font-semibold text-purple-600 bg-purple-500/10 border border-purple-500/20 rounded-full px-3 py-1 self-start sm:self-auto">
-              Hôm nay đến hạn: {todayTasks.length} công việc
+              {tr("Hôm nay đến hạn:", "Due today:")} {todayTasks.length}{" "}
+              {t("tasks.tasks").toLowerCase()}
             </span>
           </div>
 
@@ -504,18 +501,18 @@ export default function ReportsPage() {
             <div className="rounded-2xl border bg-card p-5 shadow-xs space-y-4">
               <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <UsersIcon className="size-4 text-purple-600" />
-                Hiệu suất hoàn thành theo thành viên
+                {tr("Hiệu suất hoàn thành theo thành viên", "Member Completion Performance")}
               </h4>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
-                      <th className="py-2 pr-4">Thành viên</th>
-                      <th className="py-2 px-3 text-right">Tổng</th>
-                      <th className="py-2 px-3 text-right">Hoàn thành</th>
-                      <th className="py-2 px-3 text-right">Đang làm</th>
-                      <th className="py-2 px-3 text-right">Quá hạn</th>
-                      <th className="py-2 pl-4 w-44">Tỷ lệ</th>
+                      <th className="py-2 pr-4">{tr("Thành viên", "Member")}</th>
+                      <th className="py-2 px-3 text-right">{tr("Tổng", "Total")}</th>
+                      <th className="py-2 px-3 text-right">{t("dashboard.completedTasks")}</th>
+                      <th className="py-2 px-3 text-right">{t("dashboard.inProgressTasks")}</th>
+                      <th className="py-2 px-3 text-right">{t("dashboard.overdueTasks")}</th>
+                      <th className="py-2 pl-4 w-44">{tr("Tỷ lệ", "Rate")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -555,7 +552,6 @@ export default function ReportsPage() {
             </div>
           )}
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

@@ -32,7 +32,7 @@ export function TaskCard({
   viewSettings,
   nowMs = 0,
 }: TaskCardProps) {
-  const { t, locale } = useI18n();
+  const { t, tr, locale } = useI18n();
 
   const shownFields = new Set(
     viewSettings?.fields?.shown ?? [
@@ -102,7 +102,7 @@ export function TaskCard({
           {isShown("priority") && <PriorityBadge priority={activity.priority} />}
           {activity.type === "event" && (
             <span className="rounded bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-purple-600">
-              Event
+              {tr("Sự kiện", "Event")}
             </span>
           )}
         </div>

@@ -22,7 +22,7 @@ import {
   Loader2Icon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 
 interface KanbanColumnProps {
   stage: Stage;
@@ -61,7 +61,8 @@ export function KanbanColumn({
   viewSettings,
   nowMs = 0,
 }: KanbanColumnProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const displayTitle = localizeStageTitle(stage, locale);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [taskName, setTaskName] = useState("");
@@ -164,7 +165,7 @@ export function KanbanColumn({
                 canManageStages && "cursor-pointer hover:text-primary"
               )}
             >
-              {stage.title}
+              {displayTitle}
             </h3>
           )}
           <span className="flex size-5 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground shrink-0">

@@ -6,6 +6,7 @@ import {
   EventFeedbackItem,
   EventFeedbackStats,
 } from "@/types/activity";
+import { useI18n } from "@/contexts/i18n-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ interface FeedbackPanelProps {
 }
 
 export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
+  const { tr, locale } = useI18n();
   const [content, setContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [eventFeedbacks, setEventFeedbacks] = useState<EventFeedbackItem[]>([]);
@@ -95,7 +97,7 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
         <div className="rounded-xl border bg-purple-500/5 border-purple-500/20 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="font-bold text-foreground">
-              Khảo sát sự kiện công khai
+              {tr("Khảo sát sự kiện công khai", "Public Event Survey")}
             </h4>
             <a
               href={`/feedback-event/${task.id}`}
@@ -103,7 +105,7 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-purple-600 hover:underline font-medium"
             >
-              Mở biểu mẫu
+              {tr("Mở biểu mẫu", "Open form")}
               <ExternalLinkIcon className="size-3" />
             </a>
           </div>
@@ -126,7 +128,7 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
               ) : (
                 <CopyIcon className="size-3.5" />
               )}
-              {copiedLink ? "Đã chép" : "Chép link"}
+              {copiedLink ? tr("Đã chép", "Copied") : tr("Chép link", "Copy link")}
             </Button>
           </div>
 
@@ -137,7 +139,8 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
                 <span>{stats.averageRating}</span>
               </div>
               <span className="text-muted-foreground">
-                Tổng lượt đánh giá: <strong>{stats.total}</strong>
+                {tr("Tổng lượt đánh giá:", "Total responses:")}{" "}
+                <strong>{stats.total}</strong>
               </span>
             </div>
           )}
@@ -171,14 +174,14 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
       <div className="space-y-3">
         <h4 className="font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <MessageSquarePlusIcon className="size-3.5 text-purple-600" />
-          Phản hồi nội bộ ({feedbacks.length})
+          {tr("Phản hồi nội bộ", "Internal Feedback")} ({feedbacks.length})
         </h4>
 
         <form onSubmit={handleSubmitInternal} className="flex gap-2">
           <Input
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Nhập phản hồi hoặc nhận xét nội bộ..."
+            placeholder={tr("Nhập phản hồi hoặc nhận xét nội bộ...", "Add internal feedback...")}
             disabled={isSubmitting}
             className="h-8 text-xs"
           />
@@ -189,7 +192,7 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
             className="h-8 bg-purple-600 hover:bg-purple-700 text-white shrink-0"
           >
             {isSubmitting && <Loader2Icon className="size-3.5 animate-spin mr-1" />}
-            Gửi
+            {tr("Gửi", "Send")}
           </Button>
         </form>
 
@@ -202,7 +205,9 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
                     {fb.user.name || fb.user.email}
                   </span>
                   <span className="text-[11px] text-muted-foreground">
-                    {new Date(fb.submittedAt).toLocaleString("vi-VN")}
+                    {new Date(fb.submittedAt).toLocaleString(
+                      locale === "vi" ? "vi-VN" : "en-US"
+                    )}
                   </span>
                 </div>
                 <p className="text-foreground/90 whitespace-pre-wrap">{fb.content}</p>
@@ -211,7 +216,7 @@ export function FeedbackPanel({ task, onRefreshTask }: FeedbackPanelProps) {
           </div>
         ) : (
           <div className="rounded-xl border border-dashed p-6 text-center text-muted-foreground">
-            Chưa có phản hồi nội bộ nào.
+            {tr("Chưa có phản hồi nội bộ nào.", "No internal feedback yet.")}
           </div>
         )}
       </div>

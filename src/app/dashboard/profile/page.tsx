@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +14,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth, type User } from "@/contexts/auth-context";
 import { useI18n } from "@/contexts/i18n-context";
@@ -56,6 +54,7 @@ function ProfileInfoForm({
   user: User;
   onUpdated: () => Promise<void>;
 }) {
+  const { tr, locale } = useI18n();
   const [name, setName] = useState(user.name || "");
   const [phone, setPhone] = useState(user.phone || "");
   const [major, setMajor] = useState(user.major || "");
@@ -87,9 +86,12 @@ function ProfileInfoForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Thông tin cá nhân</CardTitle>
+        <CardTitle>{tr("Thông tin cá nhân", "Personal Information")}</CardTitle>
         <CardDescription>
-          Cập nhật thông tin liên hệ và chuyên môn của tài khoản.
+          {tr(
+            "Cập nhật thông tin liên hệ và chuyên môn của tài khoản.",
+            "Update your contact details and academic specialization."
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -100,21 +102,21 @@ function ProfileInfoForm({
               <Input id="profile-email" value={user.email} disabled />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-username">Tên đăng nhập</Label>
+              <Label htmlFor="profile-username">{tr("Tên đăng nhập", "Username")}</Label>
               <Input id="profile-username" value={user.username || "-"} disabled />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-name">Họ và tên</Label>
+              <Label htmlFor="profile-name">{tr("Họ và tên", "Full Name")}</Label>
               <Input
                 id="profile-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Nhập họ và tên"
+                placeholder={tr("Nhập họ và tên", "Enter full name")}
                 required
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-phone">Số điện thoại</Label>
+              <Label htmlFor="profile-phone">{tr("Số điện thoại", "Phone")}</Label>
               <Input
                 id="profile-phone"
                 value={phone}
@@ -123,16 +125,16 @@ function ProfileInfoForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-major">Chuyên ngành</Label>
+              <Label htmlFor="profile-major">{tr("Chuyên ngành", "Major / Field")}</Label>
               <Input
                 id="profile-major"
                 value={major}
                 onChange={(e) => setMajor(e.target.value)}
-                placeholder="VD: Lập trình Web"
+                placeholder={tr("VD: Lập trình Web", "e.g., Web Engineering")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-dob">Ngày sinh</Label>
+              <Label htmlFor="profile-dob">{tr("Ngày sinh", "Date of Birth")}</Label>
               <Input
                 id="profile-dob"
                 type="date"
@@ -143,8 +145,22 @@ function ProfileInfoForm({
           </div>
 
           <div className="grid gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground sm:grid-cols-2">
-            <div>Ngày tạo tài khoản: {formatDisplayDate(user.createdAt)}</div>
-            <div>Cập nhật lần cuối: {formatDisplayDate(user.updatedAt)}</div>
+            <div>
+              {tr("Ngày tạo tài khoản:", "Created at:")}{" "}
+              {user.createdAt
+                ? new Date(user.createdAt).toLocaleDateString(
+                    locale === "vi" ? "vi-VN" : "en-US"
+                  )
+                : "-"}
+            </div>
+            <div>
+              {tr("Cập nhật lần cuối:", "Last updated:")}{" "}
+              {user.updatedAt
+                ? new Date(user.updatedAt).toLocaleDateString(
+                    locale === "vi" ? "vi-VN" : "en-US"
+                  )
+                : "-"}
+            </div>
           </div>
 
           {statusMsg && (
@@ -177,6 +193,7 @@ function ProfileInfoForm({
 }
 
 function ChangePasswordForm() {
+  const { tr } = useI18n();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -286,7 +303,7 @@ function ChangePasswordForm() {
 
 export default function ProfilePage() {
   const { user, isLoading, refreshProfile } = useAuth();
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
@@ -320,9 +337,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         <DashboardHeader breadcrumbs={[{ label: t("nav.profile") }]} />
 
         <div className="flex flex-1 flex-col gap-6 p-4 md:p-6 max-w-4xl mx-auto w-full">
@@ -358,7 +373,7 @@ export default function ProfilePage() {
                   ) : (
                     <CameraIcon className="size-3.5" />
                   )}
-                  <span>Đổi ảnh đại diện</span>
+                  <span>{tr("Đổi ảnh đại diện", "Change Avatar")}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -373,11 +388,11 @@ export default function ProfilePage() {
                 <TabsList>
                   <TabsTrigger value="info">
                     <UserIcon className="size-4" />
-                    <span>Thông tin cá nhân</span>
+                    <span>{tr("Thông tin cá nhân", "Personal Info")}</span>
                   </TabsTrigger>
                   <TabsTrigger value="password">
                     <KeyRoundIcon className="size-4" />
-                    <span>Đổi mật khẩu</span>
+                    <span>{tr("Đổi mật khẩu", "Change Password")}</span>
                   </TabsTrigger>
                 </TabsList>
 
@@ -396,7 +411,6 @@ export default function ProfilePage() {
             </>
           )}
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

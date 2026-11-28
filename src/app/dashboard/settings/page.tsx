@@ -4,9 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useAuth } from "@/contexts/auth-context";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,7 +35,7 @@ export default function WorkspaceSettingsPage() {
     setCurrentWorkspace,
     isLoading: isWsLoading,
   } = useWorkspace();
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -182,21 +180,17 @@ export default function WorkspaceSettingsPage() {
 
   if (!currentWorkspace && !isWsLoading) {
     return (
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset>
-          <div className="p-12 text-center text-sm text-muted-foreground">
-            Vui lòng chọn một workspace từ sidebar để cấu hình.
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
+      <div className="p-12 text-center text-sm text-muted-foreground">
+        {tr(
+          "Vui lòng chọn một workspace từ sidebar để cấu hình.",
+          "Please select a workspace from the sidebar to configure."
+        )}
+      </div>
     );
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         <DashboardHeader
           breadcrumbs={[
             { label: currentWorkspace?.name || "Workspace", href: "/dashboard" },
@@ -234,9 +228,14 @@ export default function WorkspaceSettingsPage() {
                 </div>
               )}
               <div>
-                <h3 className="text-sm font-bold">Ảnh đại diện Workspace</h3>
+                <h3 className="text-sm font-bold">
+                  {tr("Ảnh đại diện Workspace", "Workspace Avatar")}
+                </h3>
                 <p className="text-xs text-muted-foreground">
-                  PNG/JPG/WEBP tối đa 5MB, lưu trên Cloudinary.
+                  {tr(
+                    "PNG/JPG/WEBP tối đa 5MB, lưu trên Cloudinary.",
+                    "PNG/JPG/WEBP up to 5MB, stored on Cloudinary."
+                  )}
                 </p>
                 {avatarError && (
                   <p className="text-xs text-destructive mt-1">{avatarError}</p>
@@ -250,7 +249,7 @@ export default function WorkspaceSettingsPage() {
               ) : (
                 <ImageIcon className="size-4 text-purple-600" />
               )}
-              <span>Đổi ảnh</span>
+              <span>{tr("Đổi ảnh", "Change image")}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -334,7 +333,9 @@ export default function WorkspaceSettingsPage() {
 
           {/* Shareable Invite Link */}
           <div className="rounded-2xl border bg-card p-4 md:p-6 shadow-xs space-y-3">
-            <h3 className="text-base font-bold">Liên kết mời thành viên</h3>
+            <h3 className="text-base font-bold">
+              {tr("Liên kết mời thành viên", "Member Invite Link")}
+            </h3>
             <div className="flex flex-col sm:flex-row gap-2">
               <Input readOnly value={inviteUrl} className="text-xs font-mono" />
               <div className="flex gap-2 shrink-0">
@@ -349,7 +350,7 @@ export default function WorkspaceSettingsPage() {
                   ) : (
                     <CopyIcon className="size-3.5" />
                   )}
-                  {copiedInvite ? "Đã chép" : "Sao chép"}
+                  {copiedInvite ? tr("Đã chép", "Copied") : tr("Sao chép", "Copy")}
                 </Button>
                 <Button
                   type="button"
@@ -361,7 +362,7 @@ export default function WorkspaceSettingsPage() {
                   <RefreshCwIcon
                     className={cn("size-3.5", isRegenerating && "animate-spin")}
                   />
-                  Tạo mã mới
+                  {tr("Tạo mã mới", "Regenerate")}
                 </Button>
               </div>
             </div>
@@ -376,7 +377,10 @@ export default function WorkspaceSettingsPage() {
             <p className="text-xs text-muted-foreground leading-relaxed">
               {isOwner
                 ? t("settings.deleteDesc")
-                : "Bạn có thể rời khỏi workspace này nếu không còn tham gia làm việc."}
+                : tr(
+                    "Bạn có thể rời khỏi workspace này nếu không còn tham gia làm việc.",
+                    "You can leave this workspace if you are no longer collaborating."
+                  )}
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               {!isOwner && (
@@ -387,7 +391,7 @@ export default function WorkspaceSettingsPage() {
                   className="gap-2 shadow-xs"
                 >
                   <LogOutIcon className="size-4" />
-                  <span>Rời khỏi Workspace</span>
+                  <span>{tr("Rời khỏi Workspace", "Leave Workspace")}</span>
                 </Button>
               )}
               {isOwner && (
@@ -409,7 +413,6 @@ export default function WorkspaceSettingsPage() {
             </div>
           </div>
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

@@ -276,7 +276,9 @@ export function TimelineView({ onSelectTask, searchQuery }: TimelineViewProps) {
                       isCurrent ? "text-purple-600 dark:text-purple-400" : "text-muted-foreground"
                     )}
                   >
-                    {format(day, "EEE")}
+                    {day.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
+                      weekday: "short",
+                    })}
                   </span>
                   <span
                     className={cn(

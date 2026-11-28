@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useI18n } from "@/contexts/i18n-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { Loader2Icon, PlusIcon } from "lucide-react";
 
@@ -25,6 +26,7 @@ export function CreateWorkspaceDialog({
   onOpenChange,
 }: CreateWorkspaceDialogProps) {
   const { createWorkspace } = useWorkspace();
+  const { t, tr } = useI18n();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -46,7 +48,11 @@ export function CreateWorkspaceDialog({
       setDescription("");
       onOpenChange(false);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Không thể tạo không gian làm việc");
+      setError(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tạo không gian làm việc", "Could not create workspace")
+      );
     } finally {
       setIsLoading(false);
     }
@@ -60,10 +66,13 @@ export function CreateWorkspaceDialog({
             <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <PlusIcon className="size-4" />
             </span>
-            Tạo Không gian làm việc mới
+            {t("nav.newWorkspace")}
           </DialogTitle>
           <DialogDescription>
-            Không gian làm việc (Workspace) giúp bạn quản lý các dự án, danh sách công việc và phân quyền thành viên theo chuẩn ClickUp.
+            {tr(
+              "Không gian làm việc (Workspace) giúp bạn quản lý dự án, công việc và phân quyền thành viên theo nhóm.",
+              "Workspaces help you organize projects, tasks, and member permissions for your team."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -75,10 +84,13 @@ export function CreateWorkspaceDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="ws-name">Tên không gian làm việc *</Label>
+            <Label htmlFor="ws-name">{t("settings.workspaceName")} *</Label>
             <Input
               id="ws-name"
-              placeholder="Ví dụ: Dự án Website 2026, Khóa học K22..."
+              placeholder={tr(
+                "Ví dụ: Bộ môn Công nghệ Phần mềm 2026...",
+                "e.g., Software Engineering Dept 2026..."
+              )}
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -88,10 +100,15 @@ export function CreateWorkspaceDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="ws-desc">Mô tả (tùy chọn)</Label>
+            <Label htmlFor="ws-desc">
+              {t("settings.description")} ({tr("tùy chọn", "optional")})
+            </Label>
             <Input
               id="ws-desc"
-              placeholder="Mô tả mục tiêu của workspace..."
+              placeholder={tr(
+                "Mô tả mục tiêu của workspace...",
+                "Describe the workspace goal..."
+              )}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               disabled={isLoading}
@@ -105,11 +122,11 @@ export function CreateWorkspaceDialog({
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
             >
-              Hủy
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={isLoading || !name.trim()}>
               {isLoading && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-              Tạo Workspace
+              {t("common.create")}
             </Button>
           </DialogFooter>
         </form>

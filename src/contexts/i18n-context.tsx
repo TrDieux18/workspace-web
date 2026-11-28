@@ -55,6 +55,9 @@ export interface Translations {
     admin: string;
     newWorkspace: string;
     switchWorkspace: string;
+    workGroup: string;
+    workspaceGroup: string;
+    systemAdminGroup: string;
     guide: string;
     logout: string;
   };
@@ -277,6 +280,9 @@ const DICTIONARY: Record<Locale, Translations> = {
       admin: "Cài đặt & Quản trị",
       newWorkspace: "Tạo Workspace mới",
       switchWorkspace: "Chuyển Workspace",
+      workGroup: "Công việc",
+      workspaceGroup: "Không gian làm việc",
+      systemAdminGroup: "Quản trị hệ thống",
       guide: "Hướng dẫn sử dụng",
       logout: "Đăng xuất",
     },
@@ -497,6 +503,9 @@ const DICTIONARY: Record<Locale, Translations> = {
       admin: "Settings & Admin",
       newWorkspace: "Create Workspace",
       switchWorkspace: "Switch Workspace",
+      workGroup: "Work",
+      workspaceGroup: "Workspace",
+      systemAdminGroup: "System Admin",
       guide: "User Guide",
       logout: "Log out",
     },
@@ -668,16 +677,55 @@ const DICTIONARY: Record<Locale, Translations> = {
   },
 };
 
+interface StageLike {
+  title?: string | null;
+  isOverdue?: boolean | null;
+  stageGroup?: string | null;
+}
+
+const BUILTIN_STAGE_LABELS: Record<string, { vi: string; en: string }> = {
+  overdue: { vi: "Quá hạn", en: "Overdue" },
+  "over due": { vi: "Quá hạn", en: "Overdue" },
+  "to do": { vi: "Cần làm", en: "To Do" },
+  todo: { vi: "Cần làm", en: "To Do" },
+  "in progress": { vi: "Đang thực hiện", en: "In Progress" },
+  review: { vi: "Chờ duyệt", en: "In Review" },
+  "in review": { vi: "Chờ duyệt", en: "In Review" },
+  done: { vi: "Hoàn thành", en: "Done" },
+  closed: { vi: "Đã đóng", en: "Closed" },
+};
+
+/** Maps built-in English/overdue stage titles to the active locale while keeping custom stage names verbatim. */
+export function localizeStageTitle(
+  stage: StageLike | string | null | undefined,
+  locale: Locale
+): string {
+  if (!stage) return "";
+  if (typeof stage !== "string" && stage.isOverdue) {
+    return locale === "vi" ? "Quá hạn" : "Overdue";
+  }
+
+  const rawTitle = (typeof stage === "string" ? stage : stage.title) || "";
+  const normalized = rawTitle.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+  const mapped = BUILTIN_STAGE_LABELS[normalized];
+  if (mapped) {
+    return locale === "vi" ? mapped.vi : mapped.en;
+  }
+  return rawTitle;
+}
+
 interface I18nContextType {
   locale: Locale;
   setLocale: (l: Locale) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
+  tr: (vi: string, en: string) => string;
 }
 
 const I18nContext = createContext<I18nContextType>({
   locale: "vi",
   setLocale: () => {},
   t: (key: string) => key,
+  tr: (vi: string) => vi,
 });
 
 const LOCALE_STORAGE_KEY = "clickup_locale";
@@ -698,6 +746,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(LOCALE_STORAGE_KEY, newLocale);
     document.documentElement.lang = newLocale;
   }, []);
+
+  const tr = useCallback(
+    (vi: string, en: string): string => (locale === "vi" ? vi : en),
+    [locale]
+  );
 
   // Safe nested translation lookup: e.g. t('nav.home') or t('tasks.saveChanges')
   const t = useCallback(
@@ -740,7 +793,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <I18nContext.Provider value={{ locale, setLocale, t }}>
+    <I18nContext.Provider value={{ locale, setLocale, t, tr }}>
       {children}
     </I18nContext.Provider>
   );
@@ -752,4 +805,8 @@ export function useI18n() {
     throw new Error("useI18n must be used within an I18nProvider");
   }
   return context;
+}
+
+export function useOptionalI18n() {
+  return useContext(I18nContext);
 }

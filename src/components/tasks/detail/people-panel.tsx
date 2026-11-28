@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Activity } from "@/types/activity";
 import { WorkspaceMember } from "@/contexts/workspace-context";
 import { useAuth } from "@/contexts/auth-context";
+import { useI18n } from "@/contexts/i18n-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -17,6 +18,7 @@ interface PeoplePanelProps {
 
 export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) {
   const { user } = useAuth();
+  const { tr } = useI18n();
   const [selectedAssigneeId, setSelectedAssigneeId] = useState("");
   const [selectedParticipantId, setSelectedParticipantId] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -124,16 +126,16 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
       <div className="space-y-2.5">
         <h4 className="font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <UsersIcon className="size-3.5 text-purple-600" />
-          Người thực hiện ({assignees.length})
+          {tr("Người thực hiện", "Assignees")} ({assignees.length})
         </h4>
         <div className="flex gap-2">
           <Select
             value={selectedAssigneeId}
             onValueChange={setSelectedAssigneeId}
-            placeholder="-- Chọn thành viên gán việc --"
+            placeholder={tr("-- Chọn thành viên gán việc --", "-- Select member --")}
             className="flex-1 bg-card"
             options={[
-              { value: "", label: "-- Chọn thành viên gán việc --" },
+              { value: "", label: tr("-- Chọn thành viên gán việc --", "-- Select member --") },
               ...members
                 .filter((m) => !assignees.some((a) => a.userId === m.userId))
                 .map((m) => ({
@@ -150,7 +152,7 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
             className="h-8 gap-1 bg-purple-600 hover:bg-purple-700 text-white"
           >
             <PlusIcon className="size-3.5" />
-            Gán
+            {tr("Gán", "Assign")}
           </Button>
         </div>
         <div className="space-y-1.5">
@@ -184,7 +186,7 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h4 className="font-bold uppercase tracking-wider text-muted-foreground">
-            Người theo dõi ({followers.length})
+            {tr("Người theo dõi", "Followers")} ({followers.length})
           </h4>
           <Button
             type="button"
@@ -197,12 +199,12 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
             {isFollowingMe ? (
               <>
                 <BellOffIcon className="size-3.5" />
-                Bỏ theo dõi
+                {tr("Bỏ theo dõi", "Unfollow")}
               </>
             ) : (
               <>
                 <BellIcon className="size-3.5 text-purple-600" />
-                Theo dõi
+                {tr("Theo dõi", "Follow")}
               </>
             )}
           </Button>
@@ -219,23 +221,25 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
             ))}
           </div>
         ) : (
-          <p className="text-muted-foreground">Chưa có ai theo dõi công việc này.</p>
+          <p className="text-muted-foreground">
+            {tr("Chưa có ai theo dõi công việc này.", "No followers yet.")}
+          </p>
         )}
       </div>
 
       {/* Event Participants */}
       <div className="space-y-2.5">
         <h4 className="font-bold uppercase tracking-wider text-muted-foreground">
-          Người tham gia ({participants.length})
+          {tr("Người tham gia", "Participants")} ({participants.length})
         </h4>
         <div className="flex gap-2">
           <Select
             value={selectedParticipantId}
             onValueChange={setSelectedParticipantId}
-            placeholder="-- Thêm người tham gia --"
+            placeholder={tr("-- Thêm người tham gia --", "-- Add participant --")}
             className="flex-1 bg-card"
             options={[
-              { value: "", label: "-- Thêm người tham gia --" },
+              { value: "", label: tr("-- Thêm người tham gia --", "-- Add participant --") },
               ...members
                 .filter((m) => !participants.some((p) => p.userId === m.userId))
                 .map((m) => ({
@@ -253,7 +257,7 @@ export function PeoplePanel({ task, members, onRefreshTask }: PeoplePanelProps) 
             className="h-8 gap-1"
           >
             <PlusIcon className="size-3.5" />
-            Thêm
+            {tr("Thêm", "Add")}
           </Button>
         </div>
         {participants.length > 0 && (

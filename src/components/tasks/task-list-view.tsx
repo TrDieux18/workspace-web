@@ -18,7 +18,7 @@ import {
   RefreshCwIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 
 interface TaskListViewProps {
   onSelectTask: (activity: Activity) => void;
@@ -229,7 +229,7 @@ export function TaskListView({
                     style={{ backgroundColor: stage.color || "#3B82F6" }}
                   />
                   <span className="font-semibold text-sm tracking-tight text-foreground">
-                    {stage.title}
+                    {localizeStageTitle(stage, locale)}
                   </span>
                   <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                     {stageActivities.length}

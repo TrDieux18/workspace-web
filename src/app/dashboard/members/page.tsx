@@ -4,9 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useWorkspace, WorkspaceMember } from "@/contexts/workspace-context";
 import { useAuth } from "@/contexts/auth-context";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,7 +63,7 @@ export default function MembersPage() {
     refreshWorkspaces,
     setCurrentWorkspace,
   } = useWorkspace();
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
 
   const [activeTab, setActiveTab] = useState<"members" | "invitations" | "requests">(
     "members"
@@ -347,10 +345,8 @@ export default function MembersPage() {
   });
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <DashboardHeader
+    <>
+      <DashboardHeader
           breadcrumbs={[
             { label: currentWorkspace?.name || "Workspace", href: "/dashboard" },
             { label: t("members.title") },
@@ -485,7 +481,7 @@ export default function MembersPage() {
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 )}
               >
-                Thành viên ({members.length})
+                {tr("Thành viên", "Members")} ({members.length})
               </button>
               <button
                 type="button"
@@ -497,7 +493,7 @@ export default function MembersPage() {
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 )}
               >
-                Lời mời đang chờ ({pendingInvites.length})
+                {tr("Lời mời đang chờ", "Pending invites")} ({pendingInvites.length})
               </button>
               <button
                 type="button"
@@ -509,7 +505,7 @@ export default function MembersPage() {
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 )}
               >
-                Yêu cầu tham gia ({joinRequests.length})
+                {tr("Yêu cầu tham gia", "Join requests")} ({joinRequests.length})
               </button>
             </div>
           )}
@@ -588,7 +584,7 @@ export default function MembersPage() {
                               disabled={actionBusyId === member.userId}
                               onClick={() => handleTransferOwnership(member.userId, name)}
                               className="h-8 px-2 text-xs text-amber-600 hover:text-amber-700"
-                              title="Chuyển quyền Owner"
+                              title={tr("Chuyển quyền Owner", "Transfer Ownership")}
                             >
                               <CrownIcon className="size-4" />
                             </Button>
@@ -612,7 +608,7 @@ export default function MembersPage() {
                   })
                 ) : (
                   <div className="p-12 text-center text-sm text-muted-foreground">
-                    {t("members.emptyMessage") || "Chưa có thành viên nào."}
+                    {t("members.emptyMessage") || tr("Chưa có thành viên nào.", "No members yet.")}
                   </div>
                 )
               ) : activeTab === "invitations" ? (
@@ -627,7 +623,7 @@ export default function MembersPage() {
                         <div>
                           <h4 className="text-sm font-semibold">{name}</h4>
                           <p className="text-xs text-muted-foreground">
-                            {inv.user?.email} • Vai trò: {inv.role}
+                            {inv.user?.email} • {t("members.role")}: {inv.role}
                           </p>
                         </div>
                         <Button
@@ -637,14 +633,14 @@ export default function MembersPage() {
                           onClick={() => handleRevokeInvite(inv.userId)}
                           className="text-rose-600 hover:text-rose-700"
                         >
-                          Thu hồi
+                          {tr("Thu hồi", "Revoke")}
                         </Button>
                       </div>
                     );
                   })
                 ) : (
                   <div className="p-12 text-center text-sm text-muted-foreground">
-                    Không có lời mời nào đang chờ xác nhận.
+                    {tr("Không có lời mời nào đang chờ xác nhận.", "No pending invitations.")}
                   </div>
                 )
               ) : joinRequests.length > 0 ? (
@@ -670,7 +666,7 @@ export default function MembersPage() {
                           className="gap-1 text-rose-600"
                         >
                           <UserXIcon className="size-3.5" />
-                          Từ chối
+                          {tr("Từ chối", "Reject")}
                         </Button>
                         <Button
                           size="sm"
@@ -681,7 +677,7 @@ export default function MembersPage() {
                           className="gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
                         >
                           <UserCheckIcon className="size-3.5" />
-                          Duyệt
+                          {tr("Duyệt", "Approve")}
                         </Button>
                       </div>
                     </div>
@@ -689,7 +685,7 @@ export default function MembersPage() {
                 })
               ) : (
                 <div className="p-12 text-center text-sm text-muted-foreground">
-                  Không có yêu cầu tham gia nào.
+                  {tr("Không có yêu cầu tham gia nào.", "No join requests.")}
                 </div>
               )}
             </div>
@@ -707,7 +703,10 @@ export default function MembersPage() {
                 {t("members.inviteModalTitle")}
               </DialogTitle>
               <DialogDescription>
-                Gửi lời mời tham gia workspace qua email (Resend) và thông báo nội bộ.
+                {tr(
+                  "Gửi lời mời tham gia workspace qua email (Resend) và thông báo nội bộ.",
+                  "Send a workspace invitation via email (Resend) and in-app notification."
+                )}
               </DialogDescription>
             </DialogHeader>
 
@@ -767,7 +766,7 @@ export default function MembersPage() {
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                 >
                   {isInviting && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-                  Gửi lời mời
+                  {tr("Gửi lời mời", "Send invite")}
                 </Button>
               </DialogFooter>
             </form>
@@ -830,9 +829,8 @@ export default function MembersPage() {
                 </Button>
               </div>
             </div>
-          </DialogContent>
-        </Dialog>
-      </SidebarInset>
-    </SidebarProvider>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

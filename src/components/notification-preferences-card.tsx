@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/contexts/i18n-context";
 import { BellRingIcon, CheckIcon, Loader2Icon, MailIcon, SaveIcon } from "lucide-react";
 
 type PreferenceType =
@@ -18,41 +19,57 @@ interface PreferenceRow {
   enabled: boolean;
 }
 
-const PREF_META: Record<
-  PreferenceType,
-  { title: string; description: string }
-> = {
-  task_assigned: {
-    title: "Giao việc mới",
-    description: "Nhận thông báo & email khi bạn được phân công thực hiện công việc.",
-  },
-  task_comment: {
-    title: "Bình luận & Trao đổi",
-    description: "Nhận thông báo & email khi có bình luận mới trên công việc bạn tham gia/theo dõi.",
-  },
-  task_due: {
-    title: "Nhắc hạn chót & Quá hạn",
-    description: "Cron tự động & nhắc nhở gửi thông báo + email trước hạn 24h hoặc khi quá hạn.",
-  },
-  workspace_member: {
-    title: "Thành viên Workspace",
-    description: "Thông báo lời mời, duyệt yêu cầu và thay đổi vai trò thành viên.",
-  },
-  weekly_newsletter: {
-    title: "Tổng hợp định kỳ",
-    description: "Báo cáo tóm tắt tiến độ công việc hàng tuần qua email.",
-  },
-  security: {
-    title: "Bảo mật tài khoản",
-    description: "Cảnh báo đăng nhập và thay đổi mật khẩu.",
-  },
-};
-
 export function NotificationPreferencesCard() {
+  const { t, tr } = useI18n();
   const [preferences, setPreferences] = useState<PreferenceRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
+
+  const prefMeta: Record<PreferenceType, { title: string; description: string }> = {
+    task_assigned: {
+      title: tr("Giao việc mới", "Task assignments"),
+      description: tr(
+        "Nhận thông báo & email khi bạn được phân công thực hiện công việc.",
+        "Receive in-app and email alerts when a task is assigned to you."
+      ),
+    },
+    task_comment: {
+      title: tr("Bình luận & Trao đổi", "Comments & Discussions"),
+      description: tr(
+        "Nhận thông báo & email khi có bình luận mới trên công việc bạn tham gia/theo dõi.",
+        "Receive alerts for new comments on tasks you follow or participate in."
+      ),
+    },
+    task_due: {
+      title: tr("Nhắc hạn chót & Quá hạn", "Due & Overdue Reminders"),
+      description: tr(
+        "Cron tự động & nhắc nhở gửi thông báo + email trước hạn 24h hoặc khi quá hạn.",
+        "Automated and manual reminders sent 24h before due date or when overdue."
+      ),
+    },
+    workspace_member: {
+      title: tr("Thành viên Workspace", "Workspace Membership"),
+      description: tr(
+        "Thông báo lời mời, duyệt yêu cầu và thay đổi vai trò thành viên.",
+        "Notifications for invitations, join approvals, and role changes."
+      ),
+    },
+    weekly_newsletter: {
+      title: tr("Tổng hợp định kỳ", "Weekly Digest"),
+      description: tr(
+        "Báo cáo tóm tắt tiến độ công việc hàng tuần qua email.",
+        "Weekly task progress summary sent to your email."
+      ),
+    },
+    security: {
+      title: tr("Bảo mật tài khoản", "Account Security"),
+      description: tr(
+        "Cảnh báo đăng nhập và thay đổi mật khẩu.",
+        "Alerts for sign-in activity and password updates."
+      ),
+    },
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -109,10 +126,13 @@ export function NotificationPreferencesCard() {
           </div>
           <div>
             <h3 className="text-base font-bold text-foreground">
-              Thông báo & Nhận Email (Resend)
+              {tr("Thông báo & Nhận Email", "Notifications & Email")}
             </h3>
             <p className="text-xs text-muted-foreground">
-              Tùy chỉnh các sự kiện gửi thông báo trong hộp thư đến và qua email cá nhân.
+              {tr(
+                "Tùy chỉnh các sự kiện gửi thông báo trong hộp thư đến và qua email cá nhân.",
+                "Customize which events send inbox alerts and emails."
+              )}
             </p>
           </div>
         </div>
@@ -131,7 +151,9 @@ export function NotificationPreferencesCard() {
           ) : (
             <SaveIcon className="size-3.5" />
           )}
-          <span>{savedOk ? "Đã lưu" : "Lưu tùy chọn"}</span>
+          <span>
+            {savedOk ? t("common.saved") : tr("Lưu tùy chọn", "Save Preferences")}
+          </span>
         </Button>
       </div>
 
@@ -142,7 +164,7 @@ export function NotificationPreferencesCard() {
       ) : (
         <div className="divide-y divide-border/60 rounded-xl border bg-muted/10">
           {preferences.map((pref) => {
-            const meta = PREF_META[pref.type];
+            const meta = prefMeta[pref.type];
             return (
               <label
                 key={pref.type}

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Activity } from "@/types/activity";
+import { useI18n } from "@/contexts/i18n-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ interface FilesLinksPanelProps {
 }
 
 export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
+  const { tr } = useI18n();
   const [isUploading, setIsUploading] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkTitle, setLinkTitle] = useState("");
@@ -100,7 +102,7 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
             <PaperclipIcon className="size-3.5 text-purple-600" />
-            Tệp đính kèm ({files.length})
+            {tr("Tệp đính kèm", "Attachments")} ({files.length})
           </h4>
           <label className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted cursor-pointer">
             {isUploading ? (
@@ -108,7 +110,7 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
             ) : (
               <UploadIcon className="size-3.5 text-purple-600" />
             )}
-            <span>Tải tệp lên</span>
+            <span>{tr("Tải tệp lên", "Upload files")}</span>
             <input
               type="file"
               multiple
@@ -157,7 +159,7 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
           </div>
         ) : (
           <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">
-            Chưa có tệp đính kèm.
+            {tr("Chưa có tệp đính kèm.", "No attachments yet.")}
           </div>
         )}
       </div>
@@ -166,14 +168,14 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
       <div className="space-y-3">
         <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <Link2Icon className="size-3.5 text-purple-600" />
-          Liên kết ({links.length})
+          {tr("Liên kết", "Links")} ({links.length})
         </h4>
 
         <form onSubmit={handleAddLink} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <Input
             value={linkTitle}
             onChange={(e) => setLinkTitle(e.target.value)}
-            placeholder="Tiêu đề (tùy chọn)"
+            placeholder={tr("Tiêu đề (tùy chọn)", "Title (optional)")}
             disabled={isAddingLink}
             className="h-8 text-xs"
           />
@@ -196,7 +198,7 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
             ) : (
               <PlusIcon className="size-3.5" />
             )}
-            Gắn link
+            {tr("Gắn link", "Add link")}
           </Button>
         </form>
 
@@ -241,7 +243,7 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
           </div>
         ) : (
           <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">
-            Chưa có liên kết nào.
+            {tr("Chưa có liên kết nào.", "No links yet.")}
           </div>
         )}
       </div>

@@ -3,15 +3,10 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useWorkspace, Stage } from "@/contexts/workspace-context";
 import { apiClient } from "@/lib/api-client";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   Dialog,
@@ -48,7 +43,7 @@ const PRESET_COLORS = [
 
 export default function StagesPage() {
   const { currentWorkspace, refreshWorkspaces } = useWorkspace();
-  const { t } = useI18n();
+  const { t, tr, locale } = useI18n();
   const { canManageStages } = usePermissions();
   const [stages, setStages] = useState<Stage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -176,9 +171,7 @@ export default function StagesPage() {
   };
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         {/* Responsive Dashboard Header */}
         <DashboardHeader
           breadcrumbs={[
@@ -213,7 +206,10 @@ export default function StagesPage() {
 
           {!canManageStages && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
-              Chỉ Owner hoặc Admin của workspace mới có quyền chỉnh sửa cột quy trình. Bạn đang xem ở chế độ chỉ đọc.
+              {tr(
+                "Chỉ Owner hoặc Admin của workspace mới có quyền chỉnh sửa cột quy trình. Bạn đang xem ở chế độ chỉ đọc.",
+                "Only workspace Owners or Admins can edit workflow stages. You are in read-only mode."
+              )}
             </div>
           )}
 
@@ -255,7 +251,7 @@ export default function StagesPage() {
                       />
                       <div>
                         <h4 className="text-sm font-semibold text-foreground">
-                          {stage.title}
+                          {localizeStageTitle(stage, locale)}
                         </h4>
                         <span className="text-[11px] text-muted-foreground">
                           {stage._count?.activities || 0} {t("tasks.tasks").toLowerCase()}
@@ -480,7 +476,6 @@ export default function StagesPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

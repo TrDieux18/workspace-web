@@ -5,17 +5,12 @@ import { useAuth } from "@/contexts/auth-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { Activity } from "@/types/activity";
 import { apiClient } from "@/lib/api-client";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/components/ui/sidebar";
 import { PriorityBadge } from "@/components/tasks/priority-badge";
 import { TaskDetailSheet } from "@/components/tasks/task-detail-sheet";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
 import { Button } from "@/components/ui/button";
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 import {
   CheckCircle2Icon,
   CalendarIcon,
@@ -114,9 +109,7 @@ export default function MyTasksPage() {
   const displayedTasks = getDisplayedTasks();
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         {/* Responsive Dashboard Header */}
         <DashboardHeader
           breadcrumbs={[
@@ -276,7 +269,9 @@ export default function MyTasksPage() {
                         )}
 
                         <span className="text-[11px] font-semibold text-muted-foreground rounded-md bg-muted px-2 py-0.5">
-                          {task.stage?.title || "Task"}
+                          {task.stage
+                            ? localizeStageTitle(task.stage, locale)
+                            : t("tasks.task")}
                         </span>
                       </div>
                     </div>
@@ -305,7 +300,6 @@ export default function MyTasksPage() {
           onOpenChange={setCreateDialogOpen}
           onTaskCreated={fetchActivities}
         />
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

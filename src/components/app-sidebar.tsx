@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { NavMain } from "@/components/nav-main";
-import { NavProjects } from "@/components/nav-projects";
+import { NavMain, type NavSectionGroup } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
 import { TeamSwitcher } from "@/components/team-switcher";
 import {
@@ -13,23 +12,26 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/auth-context";
-import { useWorkspace } from "@/contexts/workspace-context";
 import { useI18n } from "@/contexts/i18n-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
-  HomeIcon,
-  InboxIcon,
+  BarChart3Icon,
+  Building2Icon,
+  CalendarCheck2Icon,
+  CalendarRangeIcon,
   CheckSquareIcon,
   FileTextIcon,
-  BarChart3Icon,
-  LayoutDashboardIcon,
-  FolderOpenIcon,
-  CalendarCheck2Icon,
+  HomeIcon,
+  InboxIcon,
+  SettingsIcon,
+  SlidersIcon,
+  TimerIcon,
+  UserCogIcon,
+  UsersIcon,
 } from "lucide-react";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useAuth();
-  const { currentWorkspace } = useWorkspace();
   const { t } = useI18n();
   const { isAdmin, isSuperAdmin } = usePermissions();
 
@@ -45,120 +47,99 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         avatar: "",
       };
 
-  const adminItems = [
-    ...(isAdmin
-      ? [
-          {
-            title: t("nav.users"),
-            url: "/dashboard/users",
-          },
-          {
-            title: t("nav.semesters"),
-            url: "/dashboard/semesters",
-          },
-          {
-            title: t("nav.cronJobs"),
-            url: "/dashboard/cron-jobs",
-          },
-        ]
-      : []),
-    ...(isSuperAdmin
-      ? [
-          {
-            title: t("nav.tenants"),
-            url: "/dashboard/tenants",
-          },
-        ]
-      : []),
+  const groups: NavSectionGroup[] = [
     {
-      title: t("nav.members"),
-      url: "/dashboard/members",
-    },
-    {
-      title: t("nav.stages"),
-      url: "/dashboard/stages",
-    },
-    {
-      title: t("nav.settings"),
-      url: "/dashboard/settings",
-    },
-  ];
-
-  const navMain = [
-    {
-      title: t("nav.home"),
-      url: "/dashboard",
-      icon: <HomeIcon className="size-4" />,
-    },
-    {
-      title: t("nav.inbox"),
-      url: "/dashboard/inbox",
-      icon: <InboxIcon className="size-4" />,
-    },
-    {
-      title: t("nav.myTasks"),
-      url: "/dashboard/my-tasks",
-      icon: <CheckSquareIcon className="size-4" />,
-    },
-    {
-      title: t("nav.docs"),
-      url: "/dashboard/docs",
-      icon: <FileTextIcon className="size-4" />,
-    },
-    {
-      title: t("nav.examSchedules"),
-      url: "/dashboard/exam-schedules",
-      icon: <CalendarCheck2Icon className="size-4" />,
-    },
-    {
-      title: t("nav.reports"),
-      url: "/dashboard/reports",
-      icon: <BarChart3Icon className="size-4" />,
-    },
-    {
-      title: t("nav.views"),
-      url: "/dashboard",
-      icon: <LayoutDashboardIcon className="size-4" />,
-      isActive: true,
+      label: t("nav.workGroup"),
       items: [
         {
-          title: t("nav.board"),
-          url: "/dashboard?view=board",
+          title: t("nav.home"),
+          url: "/dashboard",
+          icon: <HomeIcon className="size-4" />,
         },
         {
-          title: t("nav.list"),
-          url: "/dashboard?view=list",
+          title: t("nav.inbox"),
+          url: "/dashboard/inbox",
+          icon: <InboxIcon className="size-4" />,
         },
         {
-          title: t("nav.calendar"),
-          url: "/dashboard?view=calendar",
+          title: t("nav.myTasks"),
+          url: "/dashboard/my-tasks",
+          icon: <CheckSquareIcon className="size-4" />,
         },
         {
-          title: t("nav.timeline"),
-          url: "/dashboard?view=timeline",
+          title: t("nav.docs"),
+          url: "/dashboard/docs",
+          icon: <FileTextIcon className="size-4" />,
+        },
+        {
+          title: t("nav.examSchedules"),
+          url: "/dashboard/exam-schedules",
+          icon: <CalendarCheck2Icon className="size-4" />,
+        },
+        {
+          title: t("nav.reports"),
+          url: "/dashboard/reports",
+          icon: <BarChart3Icon className="size-4" />,
         },
       ],
     },
     {
-      title: t("nav.admin"),
-      url: "#",
-      icon: <FolderOpenIcon className="size-4" />,
-      isActive: false,
-      items: adminItems,
+      label: t("nav.workspaceGroup"),
+      items: [
+        {
+          title: t("nav.members"),
+          url: "/dashboard/members",
+          icon: <UsersIcon className="size-4" />,
+        },
+        {
+          title: t("nav.stages"),
+          url: "/dashboard/stages",
+          icon: <SlidersIcon className="size-4" />,
+        },
+        {
+          title: t("nav.settings"),
+          url: "/dashboard/settings",
+          icon: <SettingsIcon className="size-4" />,
+        },
+      ],
     },
   ];
 
-  const stageProjects =
-    currentWorkspace?.stages?.map((stage) => ({
-      name: stage.title,
-      url: `/dashboard?view=board&stageId=${stage.id}`,
-      icon: (
-        <span
-          className="size-2 rounded-full inline-block mr-1"
-          style={{ backgroundColor: stage.color || "#3B82F6" }}
-        />
-      ),
-    })) || [];
+  if (isAdmin || isSuperAdmin) {
+    groups.push({
+      label: t("nav.systemAdminGroup"),
+      items: [
+        ...(isAdmin
+          ? [
+              {
+                title: t("nav.users"),
+                url: "/dashboard/users",
+                icon: <UserCogIcon className="size-4" />,
+              },
+              {
+                title: t("nav.semesters"),
+                url: "/dashboard/semesters",
+                icon: <CalendarRangeIcon className="size-4" />,
+              },
+              {
+                title: t("nav.cronJobs"),
+                url: "/dashboard/cron-jobs",
+                icon: <TimerIcon className="size-4" />,
+              },
+            ]
+          : []),
+        ...(isSuperAdmin
+          ? [
+              {
+                title: t("nav.tenants"),
+                url: "/dashboard/tenants",
+                icon: <Building2Icon className="size-4" />,
+              },
+            ]
+          : []),
+      ],
+    });
+  }
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -166,8 +147,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navMain} />
-        {stageProjects.length > 0 && <NavProjects projects={stageProjects} />}
+        <NavMain groups={groups} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={currentUser} />

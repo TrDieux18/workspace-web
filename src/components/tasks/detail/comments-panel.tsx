@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { Activity, ActivityComment, ReactionType } from "@/types/activity";
 import { useAuth } from "@/contexts/auth-context";
+import { useI18n } from "@/contexts/i18n-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ interface CommentsPanelProps {
 
 export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
   const { user } = useAuth();
+  const { tr, locale } = useI18n();
   const { currentWorkspace } = useWorkspace();
   const [commentContent, setCommentContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -176,16 +178,21 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
             <div className="flex items-center gap-2 truncate">
               <span className="font-semibold text-foreground truncate">{displayName}</span>
               {comment.isEdited && (
-                <span className="text-[10px] text-muted-foreground">(đã sửa)</span>
+                <span className="text-[10px] text-muted-foreground">
+                  ({tr("đã sửa", "edited")})
+                </span>
               )}
             </div>
             <span className="text-muted-foreground text-[11px] shrink-0">
-              {new Date(comment.createdAt).toLocaleString("vi-VN", {
-                day: "2-digit",
-                month: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {new Date(comment.createdAt).toLocaleString(
+                locale === "vi" ? "vi-VN" : "en-US",
+                {
+                  day: "2-digit",
+                  month: "2-digit",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }
+              )}
             </span>
           </div>
 
@@ -202,7 +209,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
                 onClick={() => handleSaveEdit(comment.id)}
                 className="h-8 text-xs"
               >
-                Lưu
+                {tr("Lưu", "Save")}
               </Button>
               <Button
                 type="button"
@@ -211,7 +218,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
                 onClick={() => setEditingId(null)}
                 className="h-8 text-xs"
               >
-                Hủy
+                {tr("Hủy", "Cancel")}
               </Button>
             </div>
           ) : (
@@ -256,7 +263,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer ml-1"
               >
                 <CornerDownRightIcon className="size-3" />
-                Trả lời
+                {tr("Trả lời", "Reply")}
               </button>
             )}
 
@@ -269,7 +276,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
                     setEditText(comment.content);
                   }}
                   className="p-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                  title="Sửa"
+                  title={tr("Sửa", "Edit")}
                 >
                   <Edit2Icon className="size-3" />
                 </button>
@@ -277,7 +284,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
                   type="button"
                   onClick={() => handleDelete(comment.id)}
                   className="p-1 text-muted-foreground hover:text-rose-600 cursor-pointer"
-                  title="Xóa"
+                  title={tr("Xóa", "Delete")}
                 >
                   <Trash2Icon className="size-3" />
                 </button>
@@ -290,7 +297,10 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
               <Input
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Viết câu trả lời (gõ @tên để nhắc thành viên)..."
+                placeholder={tr(
+                  "Viết câu trả lời (gõ @tên để nhắc thành viên)...",
+                  "Write a reply (type @name to mention)..."
+                )}
                 className="h-8 text-xs"
               />
               <Button
@@ -300,7 +310,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
                 disabled={!replyText.trim()}
                 className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white"
               >
-                Gửi
+                {tr("Gửi", "Send")}
               </Button>
             </div>
           )}
@@ -320,7 +330,10 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
       <div className="relative">
         <form onSubmit={handleAddComment} className="flex gap-2">
           <Input
-            placeholder="Viết bình luận (gõ @ để nhắc thành viên)..."
+            placeholder={tr(
+              "Viết bình luận (gõ @ để nhắc thành viên)...",
+              "Write a comment (type @ to mention a member)..."
+            )}
             value={commentContent}
             onChange={(e) => setCommentContent(e.target.value)}
             onKeyDown={(e) => {
@@ -342,7 +355,7 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
             ) : (
               <SendIcon className="size-3.5" />
             )}
-            <span>Gửi</span>
+            <span>{tr("Gửi", "Send")}</span>
           </Button>
         </form>
 
@@ -370,7 +383,10 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
           comments.map((comment) => renderCommentCard(comment))
         ) : (
           <div className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
-            Chưa có bình luận nào. Hãy gửi ý kiến trao đổi đầu tiên!
+            {tr(
+              "Chưa có bình luận nào. Hãy gửi ý kiến trao đổi đầu tiên!",
+              "No comments yet. Start the discussion!"
+            )}
           </div>
         )}
       </div>

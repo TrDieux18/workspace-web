@@ -18,7 +18,7 @@ import { ActivityPriority } from "@/types/activity";
 import { apiClient } from "@/lib/api-client";
 import { Loader2Icon, PlusIcon } from "lucide-react";
 
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 
 interface CreateTaskDialogProps {
   open: boolean;
@@ -32,7 +32,7 @@ export function CreateTaskDialog({
   onTaskCreated,
 }: CreateTaskDialogProps) {
   const { currentWorkspace } = useWorkspace();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [stageId, setStageId] = useState("");
@@ -138,7 +138,7 @@ export function CreateTaskDialog({
                 className="h-9 bg-card"
                 options={stages.map((stage) => ({
                   value: stage.id,
-                  label: stage.title,
+                  label: localizeStageTitle(stage, locale),
                 }))}
               />
             </div>

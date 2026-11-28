@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { useI18n } from "@/contexts/i18n-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { apiClient } from "@/lib/api-client";
 import { BellIcon, CheckCheckIcon, ClockIcon } from "lucide-react";
@@ -31,6 +32,7 @@ interface WorkspaceActivityEventPayload {
 
 export function NotificationBell() {
   const { user } = useAuth();
+  const { t, tr, locale } = useI18n();
   const { currentWorkspace } = useWorkspace();
   const currentUserId = user?.id;
   const workspaceId = currentWorkspace?.id;
@@ -172,11 +174,11 @@ export function NotificationBell() {
       >
         <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-sm">Thông báo</span>
+            <span className="font-semibold text-sm">{t("inbox.notifications")}</span>
             {isLive && (
               <span
                 className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600"
-                title="Đang nhận thông báo trực tiếp qua SSE"
+                title={tr("Đang nhận thông báo trực tiếp qua SSE", "Receiving real-time updates via SSE")}
               >
                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live
@@ -184,7 +186,7 @@ export function NotificationBell() {
             )}
             {unreadCount > 0 && (
               <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                {unreadCount} mới
+                {unreadCount} {tr("mới", "new")}
               </span>
             )}
           </div>
@@ -195,7 +197,7 @@ export function NotificationBell() {
               className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
             >
               <CheckCheckIcon className="size-3.5" />
-              <span>Đã đọc tất cả</span>
+              <span>{t("inbox.markAllRead")}</span>
             </button>
           )}
         </div>
@@ -229,12 +231,15 @@ export function NotificationBell() {
                   <div className="flex items-center gap-1 text-[10px] text-muted-foreground/80 pt-0.5">
                     <ClockIcon className="size-2.5" />
                     <span>
-                      {new Date(n.createdAt).toLocaleTimeString("vi-VN", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        day: "2-digit",
-                        month: "2-digit",
-                      })}
+                      {new Date(n.createdAt).toLocaleTimeString(
+                        locale === "vi" ? "vi-VN" : "en-US",
+                        {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          day: "2-digit",
+                          month: "2-digit",
+                        }
+                      )}
                     </span>
                   </div>
                 </div>
@@ -242,7 +247,7 @@ export function NotificationBell() {
             ))
           ) : (
             <div className="p-8 text-center text-xs text-muted-foreground">
-              Không có thông báo mới nào
+              {tr("Không có thông báo mới nào", "No new notifications")}
             </div>
           )}
         </div>

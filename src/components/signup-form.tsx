@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { FcGoogle } from "react-icons/fc";
 import { useAuth } from "@/contexts/auth-context";
+import { useI18n } from "@/contexts/i18n-context";
 import {
   consumeGoogleOAuthCallback,
   startGoogleOAuth,
@@ -24,6 +25,7 @@ export function SignupForm({
   ...props
 }: React.ComponentProps<"form">) {
   const { register, loginWithGoogle } = useAuth();
+  const { tr } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -51,13 +53,15 @@ export function SignupForm({
         await loginWithGoogle(result.code, result.redirectUri, result.redirectTo);
       } catch (err: unknown) {
         setError(
-          err instanceof Error ? err.message : "Đăng nhập Google thất bại"
+          err instanceof Error
+            ? err.message
+            : tr("Đăng nhập Google thất bại", "Google sign-up failed")
         );
       } finally {
         setIsGoogleLoading(false);
       }
     });
-  }, [loginWithGoogle]);
+  }, [loginWithGoogle, tr]);
 
   const isBusy = isLoading || isGoogleLoading;
 
@@ -69,7 +73,9 @@ export function SignupForm({
     } catch (err: unknown) {
       setIsGoogleLoading(false);
       setError(
-        err instanceof Error ? err.message : "Không thể khởi tạo đăng nhập Google"
+        err instanceof Error
+          ? err.message
+          : tr("Không thể khởi tạo đăng nhập Google", "Could not start Google sign-in")
       );
     }
   };
@@ -79,12 +85,12 @@ export function SignupForm({
     setError(null);
 
     if (password !== confirmPassword) {
-      setError("Mật khẩu xác nhận không khớp!");
+      setError(tr("Mật khẩu xác nhận không khớp!", "Passwords do not match!"));
       return;
     }
 
     if (password.length < 6) {
-      setError("Mật khẩu phải có ít nhất 6 ký tự!");
+      setError(tr("Mật khẩu phải có ít nhất 6 ký tự!", "Password must be at least 6 characters!"));
       return;
     }
 
@@ -93,7 +99,9 @@ export function SignupForm({
     try {
       await register({ name, email, password });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Đăng ký thất bại");
+      setError(
+        err instanceof Error ? err.message : tr("Đăng ký thất bại", "Sign up failed")
+      );
     } finally {
       setIsLoading(false);
     }
@@ -107,9 +115,14 @@ export function SignupForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Create your account</h1>
+          <h1 className="text-2xl font-bold">
+            {tr("Tạo tài khoản mới", "Create your account")}
+          </h1>
           <p className="text-sm text-balance text-muted-foreground">
-            Fill in the form below to create your account
+            {tr(
+              "Điền thông tin bên dưới để tạo tài khoản của bạn",
+              "Fill in the form below to create your account"
+            )}
           </p>
         </div>
 
@@ -120,11 +133,11 @@ export function SignupForm({
         )}
 
         <Field>
-          <FieldLabel htmlFor="name">Full Name</FieldLabel>
+          <FieldLabel htmlFor="name">{tr("Họ và tên", "Full Name")}</FieldLabel>
           <Input
             id="name"
             type="text"
-            placeholder="John Doe"
+            placeholder={tr("Nguyễn Văn A", "John Doe")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
@@ -137,7 +150,7 @@ export function SignupForm({
           <Input
             id="email"
             type="email"
-            placeholder="m@example.com"
+            placeholder="name@ptit.edu.vn"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -145,12 +158,14 @@ export function SignupForm({
             className="bg-background"
           />
           <FieldDescription>
-            We&apos;ll use this to contact you. We will not share your email
-            with anyone else.
+            {tr(
+              "Email dùng để đăng nhập và nhận thông báo công việc.",
+              "We'll use this for sign-in and task notifications."
+            )}
           </FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <FieldLabel htmlFor="password">{tr("Mật khẩu", "Password")}</FieldLabel>
           <Input
             id="password"
             type="password"
@@ -162,11 +177,13 @@ export function SignupForm({
             className="bg-background"
           />
           <FieldDescription>
-            Must be at least 6 characters long.
+            {tr("Mật khẩu tối thiểu 6 ký tự.", "Must be at least 6 characters long.")}
           </FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="confirm-password">Confirm Password</FieldLabel>
+          <FieldLabel htmlFor="confirm-password">
+            {tr("Xác nhận mật khẩu", "Confirm Password")}
+          </FieldLabel>
           <Input
             id="confirm-password"
             type="password"
@@ -176,15 +193,19 @@ export function SignupForm({
             disabled={isBusy}
             className="bg-background"
           />
-          <FieldDescription>Please confirm your password.</FieldDescription>
+          <FieldDescription>
+            {tr("Vui lòng nhập lại mật khẩu.", "Please confirm your password.")}
+          </FieldDescription>
         </Field>
         <Field>
           <Button type="submit" disabled={isBusy} className="w-full">
             {isLoading && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-            {isLoading ? "Creating account..." : "Create Account"}
+            {isLoading
+              ? tr("Đang tạo tài khoản...", "Creating account...")
+              : tr("Tạo tài khoản", "Create Account")}
           </Button>
         </Field>
-        <FieldSeparator>Or continue with</FieldSeparator>
+        <FieldSeparator>{tr("Hoặc tiếp tục với", "Or continue with")}</FieldSeparator>
         <Field>
           <Button
             variant="outline"
@@ -198,12 +219,14 @@ export function SignupForm({
             ) : (
               <FcGoogle className="size-4" />
             )}
-            {isGoogleLoading ? "Signing up with Google..." : "Sign up with Google"}
+            {isGoogleLoading
+              ? tr("Đang đăng ký bằng Google...", "Signing up with Google...")
+              : tr("Đăng ký bằng Google", "Sign up with Google")}
           </Button>
           <FieldDescription className="px-6 text-center">
-            Already have an account?{" "}
+            {tr("Đã có tài khoản?", "Already have an account?")}{" "}
             <a href="/login" className="underline underline-offset-4">
-              Sign in
+              {tr("Đăng nhập", "Sign in")}
             </a>
           </FieldDescription>
         </Field>

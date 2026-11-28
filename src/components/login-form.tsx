@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { FcGoogle } from "react-icons/fc";
 import { useAuth } from "@/contexts/auth-context";
+import { useI18n } from "@/contexts/i18n-context";
 import {
   consumeGoogleOAuthCallback,
   startGoogleOAuth,
@@ -24,6 +25,7 @@ export function LoginForm({
   ...props
 }: React.ComponentProps<"form">) {
   const { login, loginWithGoogle } = useAuth();
+  const { tr } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -49,13 +51,15 @@ export function LoginForm({
         await loginWithGoogle(result.code, result.redirectUri, result.redirectTo);
       } catch (err: unknown) {
         setError(
-          err instanceof Error ? err.message : "Đăng nhập Google thất bại"
+          err instanceof Error
+            ? err.message
+            : tr("Đăng nhập Google thất bại", "Google sign-in failed")
         );
       } finally {
         setIsGoogleLoading(false);
       }
     });
-  }, [loginWithGoogle]);
+  }, [loginWithGoogle, tr]);
 
   const isBusy = isLoading || isGoogleLoading;
 
@@ -72,7 +76,9 @@ export function LoginForm({
     } catch (err: unknown) {
       setIsGoogleLoading(false);
       setError(
-        err instanceof Error ? err.message : "Không thể khởi tạo đăng nhập Google"
+        err instanceof Error
+          ? err.message
+          : tr("Không thể khởi tạo đăng nhập Google", "Could not start Google sign-in")
       );
     }
   };
@@ -90,7 +96,9 @@ export function LoginForm({
       const redirectTo = params?.get("redirect") || undefined;
       await login({ email, password }, redirectTo);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
+      setError(
+        err instanceof Error ? err.message : tr("Đăng nhập thất bại", "Sign in failed")
+      );
     } finally {
       setIsLoading(false);
     }
@@ -104,9 +112,14 @@ export function LoginForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Login to your account</h1>
+          <h1 className="text-2xl font-bold">
+            {tr("Đăng nhập tài khoản", "Login to your account")}
+          </h1>
           <p className="text-sm text-balance text-muted-foreground">
-            Enter your email below to login to your account
+            {tr(
+              "Nhập email của bạn để đăng nhập vào hệ thống",
+              "Enter your email below to login to your account"
+            )}
           </p>
         </div>
 
@@ -121,7 +134,7 @@ export function LoginForm({
           <Input
             id="email"
             type="email"
-            placeholder="m@example.com"
+            placeholder="name@ptit.edu.vn"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -130,12 +143,14 @@ export function LoginForm({
         </Field>
         <Field>
           <div className="flex items-center">
-            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <FieldLabel htmlFor="password">
+              {tr("Mật khẩu", "Password")}
+            </FieldLabel>
             <a
               href="/forgot-password"
               className="ml-auto text-sm underline-offset-4 hover:underline"
             >
-              Forgot your password?
+              {tr("Quên mật khẩu?", "Forgot your password?")}
             </a>
           </div>
           <Input
@@ -151,10 +166,12 @@ export function LoginForm({
         <Field>
           <Button type="submit" disabled={isBusy} className="w-full">
             {isLoading && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-            {isLoading ? "Signing in..." : "Login"}
+            {isLoading
+              ? tr("Đang đăng nhập...", "Signing in...")
+              : tr("Đăng nhập", "Login")}
           </Button>
         </Field>
-        <FieldSeparator>Or continue with</FieldSeparator>
+        <FieldSeparator>{tr("Hoặc tiếp tục với", "Or continue with")}</FieldSeparator>
         <Field>
           <Button
             variant="outline"
@@ -168,12 +185,14 @@ export function LoginForm({
             ) : (
               <FcGoogle className="size-4" />
             )}
-            {isGoogleLoading ? "Signing in with Google..." : "Login with Google"}
+            {isGoogleLoading
+              ? tr("Đang đăng nhập bằng Google...", "Signing in with Google...")
+              : tr("Đăng nhập bằng Google", "Login with Google")}
           </Button>
           <FieldDescription className="text-center">
-            Don&apos;t have an account?{" "}
+            {tr("Chưa có tài khoản?", "Don't have an account?")}{" "}
             <a href="/signup" className="underline underline-offset-4">
-              Sign up
+              {tr("Đăng ký", "Sign up")}
             </a>
           </FieldDescription>
         </Field>

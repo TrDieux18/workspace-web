@@ -51,8 +51,20 @@ export function KanbanBoard({
     refreshWorkspaces,
     isLoading: isWorkspaceLoading,
   } = useWorkspace();
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
   const { canManageStages } = usePermissions();
+
+  const cardFields = [
+    { key: "description", label: tr("Mô tả ngắn", "Description") },
+    { key: "priority", label: tr("Độ ưu tiên", "Priority") },
+    { key: "dueDate", label: tr("Hạn chót", "Due date") },
+    { key: "assignees", label: tr("Người thực hiện", "Assignees") },
+  ];
+  const cardSizeLabels: Record<"small" | "medium" | "large", string> = {
+    small: tr("Nhỏ", "Small"),
+    medium: tr("Vừa", "Medium"),
+    large: tr("Lớn", "Large"),
+  };
   const [activities, setActivities] = useState<Activity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -201,7 +213,10 @@ export function KanbanBoard({
   const handleDeleteStage = async (stageId: string) => {
     if (
       !confirm(
-        "Bạn có chắc muốn xóa cột này? Các task trong cột sẽ được chuyển sang cột khác."
+        tr(
+          "Bạn có chắc muốn xóa cột này? Các task trong cột sẽ được chuyển sang cột khác.",
+          "Delete this stage? Tasks in this column will be moved to another stage."
+        )
       )
     )
       return;
@@ -246,9 +261,14 @@ export function KanbanBoard({
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed p-12 text-center">
         <KanbanIcon className="size-12 text-muted-foreground/50 mb-3" />
-        <h3 className="text-lg font-bold">Chưa chọn Không gian làm việc</h3>
+        <h3 className="text-lg font-bold">
+          {tr("Chưa chọn Không gian làm việc", "No Workspace Selected")}
+        </h3>
         <p className="text-sm text-muted-foreground max-w-sm mt-1">
-          Vui lòng chọn hoặc tạo mới một Workspace từ thanh bên để xem bảng công việc.
+          {tr(
+            "Vui lòng chọn hoặc tạo mới một Workspace từ thanh bên để xem bảng công việc.",
+            "Select or create a workspace from the sidebar to view the board."
+          )}
         </p>
       </div>
     );
@@ -299,12 +319,12 @@ export function KanbanBoard({
               }
             >
               <SlidersHorizontalIcon className="size-3.5" />
-              <span className="hidden sm:inline">Hiển thị thẻ</span>
+              <span className="hidden sm:inline">{tr("Hiển thị thẻ", "Card Display")}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 p-2 space-y-2 text-xs">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
-                  Kích thước thẻ
+                  {tr("Kích thước thẻ", "Card Size")}
                 </DropdownMenuLabel>
                 <div className="grid grid-cols-3 gap-1 px-1">
                   {(["small", "medium", "large"] as const).map((sz) => (
@@ -312,13 +332,13 @@ export function KanbanBoard({
                       key={sz}
                       type="button"
                       onClick={() => handleUpdateViewSettings({ cardSize: sz })}
-                      className={`rounded-md border px-2 py-1 text-[11px] capitalize cursor-pointer ${
+                      className={`rounded-md border px-2 py-1 text-[11px] cursor-pointer ${
                         (viewSettings?.cardSize || "medium") === sz
                           ? "border-purple-600 bg-purple-600/10 text-purple-600 font-bold"
                           : "hover:bg-muted"
                       }`}
                     >
-                      {sz}
+                      {cardSizeLabels[sz]}
                     </button>
                   ))}
                 </div>
@@ -326,10 +346,10 @@ export function KanbanBoard({
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-1">
-                  Trường hiển thị
+                  {tr("Trường hiển thị", "Visible Fields")}
                 </DropdownMenuLabel>
                 <div className="space-y-1 px-1">
-                  {CARD_FIELDS.map((field) => {
+                  {cardFields.map((field) => {
                     const active = shownList.includes(field.key);
                     return (
                       <button

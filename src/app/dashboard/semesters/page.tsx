@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +22,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useI18n } from "@/contexts/i18n-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import { apiClient } from "@/lib/api-client";
@@ -240,11 +238,9 @@ export default function SemestersPage() {
   };
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <DashboardHeader
-          breadcrumbs={[{ label: t("nav.semesters") }]}
+    <>
+      <DashboardHeader
+        breadcrumbs={[{ label: t("nav.semesters") }]}
           actions={
             canManageSemesters ? (
               <Button size="sm" onClick={openCreateDialog}>
@@ -542,9 +538,8 @@ export default function SemestersPage() {
                 <Button type="submit">{t("common.add")}</Button>
               </DialogFooter>
             </form>
-          </DialogContent>
-        </Dialog>
-      </SidebarInset>
-    </SidebarProvider>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

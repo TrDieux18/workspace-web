@@ -2,9 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useWorkspace } from "@/contexts/workspace-context";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,7 +98,7 @@ interface HistoryEntry {
 
 export default function DocsPage() {
   const { currentWorkspace } = useWorkspace();
-  const { t, locale } = useI18n();
+  const { t, tr, locale } = useI18n();
   const workspaceId = currentWorkspace?.id;
 
   const [folders, setFolders] = useState<DocFolder[]>([]);
@@ -448,10 +446,8 @@ export default function DocsPage() {
   const isActiveImage = activeMime.startsWith("image/");
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <DashboardHeader
+    <>
+      <DashboardHeader
           breadcrumbs={[
             { label: currentWorkspace?.name || "Workspace", href: "/dashboard" },
             { label: t("docs.title") },
@@ -755,7 +751,7 @@ export default function DocsPage() {
                         className="h-8 gap-1.5 text-xs"
                       >
                         <DownloadIcon className="size-3.5" />
-                        <span>Tải xuống</span>
+                        <span>{tr("Tải xuống", "Download")}</span>
                       </Button>
                     )}
                     {activeDoc.status === "PUBLISHED" && (
@@ -766,7 +762,7 @@ export default function DocsPage() {
                         className="h-8 gap-1.5 text-xs"
                       >
                         <Share2Icon className="size-3.5" />
-                        <span>Chia sẻ đề</span>
+                        <span>{tr("Chia sẻ đề", "Share exam")}</span>
                       </Button>
                     )}
                     <Button
@@ -884,7 +880,7 @@ export default function DocsPage() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <FolderPlusIcon className="size-4 text-purple-600" />
-                {editingFolder ? "Đổi tên thư mục" : t("docs.createFolder")}
+                {editingFolder ? tr("Đổi tên thư mục", "Rename folder") : t("docs.createFolder")}
               </DialogTitle>
               <DialogDescription>{currentWorkspace?.name}</DialogDescription>
             </DialogHeader>
@@ -893,7 +889,7 @@ export default function DocsPage() {
                 <Label htmlFor="folder-name">{t("docs.folders")} *</Label>
                 <Input
                   id="folder-name"
-                  placeholder="Ngân hàng đề, Quy trình, Tài liệu..."
+                  placeholder={tr("Ngân hàng đề, Quy trình, Tài liệu...", "Exam bank, Procedures, Docs...")}
                   value={folderNameInput}
                   onChange={(e) => setFolderNameInput(e.target.value)}
                   required
@@ -926,9 +922,12 @@ export default function DocsPage() {
         <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Thêm tài liệu File / Link</DialogTitle>
+              <DialogTitle>{tr("Thêm tài liệu File / Link", "Add File / Link document")}</DialogTitle>
               <DialogDescription>
-                Tải file lên Cloudinary (PDF, Word, Excel, Ảnh) hoặc gắn liên kết ngoài.
+                {tr(
+                  "Tải file lên Cloudinary (PDF, Word, Excel, Ảnh) hoặc gắn liên kết ngoài.",
+                  "Upload a file to Cloudinary (PDF, Word, Excel, Image) or attach an external link."
+                )}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleUploadDocSubmit} className="space-y-3">
@@ -951,7 +950,7 @@ export default function DocsPage() {
                 </Button>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="up-title">Tiêu đề *</Label>
+                <Label htmlFor="up-title">{tr("Tiêu đề *", "Title *")}</Label>
                 <Input
                   id="up-title"
                   value={uploadTitle}
@@ -961,7 +960,7 @@ export default function DocsPage() {
               </div>
               {uploadMode === "FILE" ? (
                 <div className="space-y-1">
-                  <Label htmlFor="up-file">Chọn File *</Label>
+                  <Label htmlFor="up-file">{tr("Chọn File *", "Choose File *")}</Label>
                   <Input
                     id="up-file"
                     type="file"
@@ -983,7 +982,7 @@ export default function DocsPage() {
                 </div>
               )}
               <div className="space-y-1">
-                <Label htmlFor="up-desc">Mô tả</Label>
+                <Label htmlFor="up-desc">{tr("Mô tả", "Description")}</Label>
                 <Input
                   id="up-desc"
                   value={uploadDesc}
@@ -991,7 +990,7 @@ export default function DocsPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="up-status">Trạng thái</Label>
+                <Label htmlFor="up-status">{tr("Trạng thái", "Status")}</Label>
                 <Select
                   id="up-status"
                   value={uploadStatus}
@@ -1016,7 +1015,7 @@ export default function DocsPage() {
                 </Button>
                 <Button type="submit" disabled={isUploadingDoc}>
                   {isUploadingDoc && <Loader2Icon className="size-4 animate-spin" />}
-                  <span>Tạo tài liệu</span>
+                  <span>{t("docs.createDoc")}</span>
                 </Button>
               </DialogFooter>
             </form>
@@ -1027,14 +1026,17 @@ export default function DocsPage() {
         <Dialog open={shareOpen} onOpenChange={setShareOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Chia sẻ đề thi công khai</DialogTitle>
+              <DialogTitle>{tr("Chia sẻ đề thi công khai", "Share public exam")}</DialogTitle>
               <DialogDescription>
-                Người nhận mở đường dẫn dưới đây không cần đăng nhập (áp dụng với tài liệu PUBLISHED).
+                {tr(
+                  "Người nhận mở đường dẫn dưới đây không cần đăng nhập (áp dụng với tài liệu PUBLISHED).",
+                  "Recipients can open the link below without logging in (applies to PUBLISHED documents)."
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label htmlFor="share-dur">Thời lượng làm bài (phút)</Label>
+                <Label htmlFor="share-dur">{tr("Thời lượng làm bài (phút)", "Duration (minutes)")}</Label>
                 <Input
                   id="share-dur"
                   type="number"
@@ -1105,9 +1107,8 @@ export default function DocsPage() {
                 ))
               )}
             </div>
-          </DialogContent>
-        </Dialog>
-      </SidebarInset>
-    </SidebarProvider>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

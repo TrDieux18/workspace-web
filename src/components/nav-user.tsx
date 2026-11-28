@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import {
   Avatar,
   AvatarFallback,
@@ -103,15 +104,15 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<a href="/dashboard/profile" />}>
+              <DropdownMenuItem render={<Link href="/dashboard/profile" />}>
                 <UserIcon />
                 <span>{t("nav.profile")}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem render={<a href="/dashboard/settings" />}>
+              <DropdownMenuItem render={<Link href="/dashboard/settings" />}>
                 <BadgeCheckIcon />
                 <span>{t("nav.settings")}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem render={<a href="/dashboard/inbox" />}>
+              <DropdownMenuItem render={<Link href="/dashboard/inbox" />}>
                 <BellIcon />
                 <span>{t("inbox.notifications")}</span>
               </DropdownMenuItem>

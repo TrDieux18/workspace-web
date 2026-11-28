@@ -17,12 +17,14 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { ChevronsUpDownIcon, FolderKanbanIcon, PlusIcon, CheckIcon } from "lucide-react";
+import { useI18n } from "@/contexts/i18n-context";
 import { useWorkspace, Workspace } from "@/contexts/workspace-context";
 import { CreateWorkspaceDialog } from "./create-workspace-dialog";
 
 export function TeamSwitcher() {
   const { isMobile } = useSidebar();
   const { workspaces, currentWorkspace, setCurrentWorkspace, isLoading } = useWorkspace();
+  const { tr, t } = useI18n();
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false);
 
   // Helper tạo icon chữ cái đại diện cho workspace
@@ -58,12 +60,13 @@ export function TeamSwitcher() {
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">
-                  {currentWorkspace?.name || (isLoading ? "Đang tải..." : "Chưa chọn Workspace")}
+                  {currentWorkspace?.name ||
+                    (isLoading ? t("common.loading") : tr("Chưa chọn Workspace", "No workspace selected"))}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
                   {currentWorkspace?._count?.activities !== undefined
-                    ? `${currentWorkspace._count.activities} công việc`
-                    : "ClickUp Workspace"}
+                    ? `${currentWorkspace._count.activities} ${t("tasks.tasks").toLowerCase()}`
+                    : "PTIT Workspace"}
                 </span>
               </div>
               <ChevronsUpDownIcon className="ml-auto size-4 text-muted-foreground" />
@@ -76,7 +79,7 @@ export function TeamSwitcher() {
             >
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
-                  Không gian làm việc ({workspaces.length})
+                  {t("nav.workspace")} ({workspaces.length})
                 </DropdownMenuLabel>
                 {workspaces.map((ws: Workspace) => {
                   const isSelected = ws.id === currentWorkspace?.id;
@@ -92,7 +95,9 @@ export function TeamSwitcher() {
                       <div className="flex flex-1 flex-col overflow-hidden">
                         <span className="truncate text-sm font-medium">{ws.name}</span>
                         <span className="truncate text-xs text-muted-foreground">
-                          {ws.visibility === "public" ? "Công khai" : "Riêng tư"}
+                          {ws.visibility === "public"
+                            ? tr("Công khai", "Public")
+                            : tr("Riêng tư", "Private")}
                         </span>
                       </div>
                       {isSelected && <CheckIcon className="size-4 text-primary" />}
@@ -102,7 +107,10 @@ export function TeamSwitcher() {
 
                 {workspaces.length === 0 && !isLoading && (
                   <div className="p-3 text-center text-xs text-muted-foreground">
-                    Chưa có workspace nào. Hãy tạo một workspace mới!
+                    {tr(
+                      "Chưa có workspace nào. Hãy tạo một workspace mới!",
+                      "No workspaces yet. Create a new one!"
+                    )}
                   </div>
                 )}
               </DropdownMenuGroup>
@@ -117,7 +125,7 @@ export function TeamSwitcher() {
                   <div className="flex size-6 items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/10">
                     <PlusIcon className="size-3.5" />
                   </div>
-                  <span>Tạo Workspace mới</span>
+                  <span>{t("nav.newWorkspace")}</span>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>

@@ -2,24 +2,9 @@
 
 import React, { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/contexts/auth-context";
 import { useWorkspace } from "@/contexts/workspace-context";
-import { AppSidebar } from "@/components/app-sidebar";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { Separator } from "@/components/ui/separator";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { useI18n } from "@/contexts/i18n-context";
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/components/ui/sidebar";
 import { KanbanBoard } from "@/components/tasks/kanban-board";
 import { TaskListView } from "@/components/tasks/task-list-view";
 import { CalendarView } from "@/components/tasks/calendar-view";
@@ -42,12 +27,12 @@ import {
 import { cn } from "@/lib/utils";
 
 function DashboardContent() {
-  const { user } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const { t } = useI18n();
   const searchParams = useSearchParams();
 
   const initialViewParam = searchParams.get("view");
+  const filterStageId = searchParams.get("stageId");
   const initialView: "board" | "list" | "calendar" | "timeline" =
     initialViewParam === "list"
       ? "list"
@@ -107,9 +92,7 @@ function DashboardContent() {
       : t("nav.timeline");
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         {/* Top Header */}
         <DashboardHeader
           breadcrumbs={[{ label: currentViewLabel }]}
@@ -202,6 +185,7 @@ function DashboardContent() {
               key={`board-${refreshTrigger}`}
               onSelectTask={handleSelectTask}
               onOpenCreateDialog={() => setCreateDialogOpen(true)}
+              filterStageId={filterStageId}
               searchQuery={searchQuery}
             />
           ) : activeView === "list" ? (
@@ -209,6 +193,7 @@ function DashboardContent() {
               key={`list-${refreshTrigger}`}
               onSelectTask={handleSelectTask}
               onOpenCreateDialog={() => setCreateDialogOpen(true)}
+              filterStageId={filterStageId}
               searchQuery={searchQuery}
             />
           ) : activeView === "calendar" ? (
@@ -254,8 +239,7 @@ function DashboardContent() {
           onSelectTask={handleSelectTask}
           onChangeView={(v) => setActiveView(v)}
         />
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }
 
@@ -263,8 +247,8 @@ export default function Page() {
   return (
     <Suspense
       fallback={
-        <div className="p-8 text-center text-sm">
-          Đang tải giao diện ClickUp...
+        <div className="p-8 text-center text-sm text-muted-foreground">
+          Loading workspace...
         </div>
       }
     >

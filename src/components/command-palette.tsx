@@ -6,6 +6,7 @@ import {
   DialogContent,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/contexts/i18n-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { Activity } from "@/types/activity";
 import { apiClient } from "@/lib/api-client";
@@ -17,7 +18,6 @@ import {
   PlusIcon,
   FolderKanbanIcon,
   ArrowRightIcon,
-  CheckCircle2Icon,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -36,6 +36,7 @@ export function CommandPalette({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const { currentWorkspace, workspaces, setCurrentWorkspace } = useWorkspace();
+  const { t, tr } = useI18n();
   const [activities, setActivities] = useState<Activity[]>([]);
 
   // Lắng nghe phím tắt Cmd+K hoặc Ctrl+K
@@ -60,10 +61,13 @@ export function CommandPalette({
     }
   }, [open, currentWorkspace?.id]);
 
-  const filteredTasks = activities.filter((t) => {
+  const filteredTasks = activities.filter((item) => {
     if (!query) return true;
     const q = query.toLowerCase();
-    return t.name.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q);
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.description?.toLowerCase().includes(q)
+    );
   });
 
   const filteredWorkspaces = workspaces.filter((w) => {
@@ -79,7 +83,10 @@ export function CommandPalette({
           <SearchIcon className="size-4 text-muted-foreground shrink-0" />
           <Input
             autoFocus
-            placeholder="Tìm kiếm công việc, workspace hoặc gõ lệnh... (Esc để thoát)"
+            placeholder={tr(
+              "Tìm kiếm công việc, workspace hoặc gõ lệnh... (Esc để thoát)",
+              "Search tasks, workspaces, or commands... (Esc to close)"
+            )}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="border-0 shadow-none focus-visible:ring-0 p-0 text-sm h-auto bg-transparent placeholder:text-muted-foreground/60"
@@ -94,7 +101,7 @@ export function CommandPalette({
           {/* Quick Actions */}
           <div className="space-y-1">
             <span className="px-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Thao tác nhanh
+              {tr("Thao tác nhanh", "Quick Actions")}
             </span>
             <div className="grid grid-cols-2 gap-1 pt-1">
               <button
@@ -108,7 +115,7 @@ export function CommandPalette({
                 <span className="flex size-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <PlusIcon className="size-3.5" />
                 </span>
-                <span>Tạo Task mới</span>
+                <span>{t("tasks.createTask")}</span>
               </button>
 
               <button
@@ -122,7 +129,7 @@ export function CommandPalette({
                 <span className="flex size-6 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600">
                   <FolderKanbanIcon className="size-3.5" />
                 </span>
-                <span>Tạo Workspace mới</span>
+                <span>{t("nav.newWorkspace")}</span>
               </button>
 
               <button
@@ -134,7 +141,7 @@ export function CommandPalette({
                 className="flex items-center gap-2 rounded-xl p-2 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors text-left cursor-pointer"
               >
                 <KanbanIcon className="size-4 text-muted-foreground" />
-                <span>Bảng Kanban</span>
+                <span>{t("nav.board")}</span>
               </button>
 
               <button
@@ -146,7 +153,7 @@ export function CommandPalette({
                 className="flex items-center gap-2 rounded-xl p-2 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors text-left cursor-pointer"
               >
                 <ListTodoIcon className="size-4 text-muted-foreground" />
-                <span>Xem Danh sách</span>
+                <span>{t("nav.list")}</span>
               </button>
 
               <button
@@ -158,7 +165,7 @@ export function CommandPalette({
                 className="flex items-center gap-2 rounded-xl p-2 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors text-left cursor-pointer"
               >
                 <CalendarDaysIcon className="size-4 text-muted-foreground" />
-                <span>Lịch hạn chót</span>
+                <span>{t("nav.calendar")}</span>
               </button>
 
               <button
@@ -170,7 +177,7 @@ export function CommandPalette({
                 className="flex items-center gap-2 rounded-xl p-2 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors text-left cursor-pointer"
               >
                 <CalendarDaysIcon className="size-4 text-muted-foreground" />
-                <span>Dòng thời gian (Timeline)</span>
+                <span>{t("nav.timeline")}</span>
               </button>
             </div>
           </div>
@@ -179,7 +186,7 @@ export function CommandPalette({
           {filteredTasks.length > 0 && (
             <div className="space-y-1 border-t pt-2">
               <span className="px-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Công việc ({filteredTasks.length})
+                {t("tasks.tasks")} ({filteredTasks.length})
               </span>
               <div className="space-y-0.5 pt-1">
                 {filteredTasks.slice(0, 6).map((task) => (
@@ -212,7 +219,7 @@ export function CommandPalette({
           {workspaces.length > 0 && (
             <div className="space-y-1 border-t pt-2">
               <span className="px-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Chuyển Workspace ({workspaces.length})
+                {t("nav.switchWorkspace")} ({workspaces.length})
               </span>
               <div className="space-y-0.5 pt-1">
                 {filteredWorkspaces.map((ws) => (
@@ -231,7 +238,7 @@ export function CommandPalette({
                     </div>
                     {ws.id === currentWorkspace?.id && (
                       <span className="text-[10px] text-primary font-semibold">
-                        Đang chọn
+                        {tr("Đang chọn", "Current")}
                       </span>
                     )}
                   </button>

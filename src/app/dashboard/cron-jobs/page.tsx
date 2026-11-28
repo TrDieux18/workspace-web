@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/contexts/i18n-context";
 import { apiClient } from "@/lib/api-client";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
@@ -69,6 +68,14 @@ const STATUS_BADGE_MAP: Record<CronRunStatus, { label: string; className: string
 
 export default function CronJobsPage() {
   const { isAdmin } = usePermissions();
+  const { t, tr, locale } = useI18n();
+  const dateLocale = locale === "vi" ? "vi-VN" : "en-US";
+  const statusLabels: Record<CronRunStatus, string> = {
+    idle: tr("Chờ lịch", "Idle"),
+    running: tr("Đang chạy", "Running"),
+    success: tr("Thành công", "Success"),
+    error: tr("Lỗi", "Error"),
+  };
 
   const [enabled, setEnabled] = useState(true);
   const [timezone, setTimezone] = useState("Asia/Ho_Chi_Minh");
@@ -161,11 +168,9 @@ export default function CronJobsPage() {
   const activeCount = jobs.filter((job) => job.active).length;
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         <DashboardHeader
-          breadcrumbs={[{ label: "Tác vụ định kỳ (Cron Jobs)" }]}
+          breadcrumbs={[{ label: t("nav.cronJobs") }]}
           actions={
             isAdmin ? (
               <Button
@@ -176,7 +181,7 @@ export default function CronJobsPage() {
                 className="gap-1.5 text-xs"
               >
                 <RefreshCwIcon className={cn("size-3.5", isLoading && "animate-spin")} />
-                <span>Làm mới</span>
+                <span>{t("common.refresh")}</span>
               </Button>
             ) : null
           }
@@ -188,9 +193,14 @@ export default function CronJobsPage() {
               <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
                 <ShieldAlertIcon className="size-6" />
               </div>
-              <h2 className="text-lg font-bold">Không có quyền truy cập</h2>
+              <h2 className="text-lg font-bold">
+                {tr("Không có quyền truy cập", "Access Denied")}
+              </h2>
               <p className="text-sm text-muted-foreground">
-                Chỉ tài khoản Quản trị (SUPERADMIN / CNBM) mới được phép quản lý tác vụ định kỳ.
+                {tr(
+                  "Chỉ tài khoản Quản trị (SUPERADMIN / CNBM) mới được phép quản lý tác vụ định kỳ.",
+                  "Only administrators (SUPERADMIN / CNBM) can manage scheduled jobs."
+                )}
               </p>
             </div>
           ) : (
@@ -203,7 +213,7 @@ export default function CronJobsPage() {
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h2 className="text-lg font-bold tracking-tight">
-                        Lịch tác vụ tự động ({activeCount}/{jobs.length} đang bật)
+                        {tr("Lịch tác vụ tự động", "Automated Job Schedule")} ({activeCount}/{jobs.length} {tr("đang bật", "active")})
                       </h2>
                       <span
                         className={cn(
@@ -220,7 +230,10 @@ export default function CronJobsPage() {
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Theo dõi lịch chạy, tạm dừng hoặc kích hoạt chạy thủ công để kiểm tra gửi thông báo & email.
+                      {tr(
+                        "Theo dõi lịch chạy, tạm dừng hoặc kích hoạt chạy thủ công để kiểm tra gửi thông báo & email.",
+                        "Monitor schedules, pause/resume jobs, or trigger manual runs for notifications and email delivery."
+                      )}
                     </p>
                   </div>
                 </div>
@@ -232,7 +245,9 @@ export default function CronJobsPage() {
                     onChange={(e) => setForceRun(e.target.checked)}
                     className="size-3.5 accent-purple-600 rounded"
                   />
-                  <span>Bỏ qua chống trùng 24h khi chạy tay</span>
+                  <span>
+                    {tr("Bỏ qua chống trùng 24h khi chạy tay", "Bypass 24h dedup on manual run")}
+                  </span>
                 </label>
               </div>
 
@@ -249,7 +264,7 @@ export default function CronJobsPage() {
                 </div>
               ) : jobs.length === 0 ? (
                 <div className="rounded-2xl border bg-card p-12 text-center text-xs text-muted-foreground">
-                  Chưa có cron job nào được đăng ký.
+                  {tr("Chưa có cron job nào được đăng ký.", "No scheduled jobs registered.")}
                 </div>
               ) : (
                 <div className="grid gap-4">
@@ -278,7 +293,7 @@ export default function CronJobsPage() {
                                     : "bg-amber-500/10 text-amber-600"
                                 )}
                               >
-                                {job.active ? "Đang bật" : "Đã tạm dừng"}
+                                {job.active ? tr("Đang bật", "Active") : tr("Đã tạm dừng", "Paused")}
                               </span>
                               <span
                                 className={cn(
@@ -286,7 +301,7 @@ export default function CronJobsPage() {
                                   statusBadge.className
                                 )}
                               >
-                                {statusBadge.label}
+                                {statusLabels[job.lastStatus] || statusBadge.label}
                               </span>
                             </div>
                             <p className="text-xs text-muted-foreground">{job.description}</p>
@@ -307,7 +322,9 @@ export default function CronJobsPage() {
                               ) : (
                                 <PlayIcon className="size-3.5" />
                               )}
-                              <span>{job.active ? "Tạm dừng" : "Kích hoạt"}</span>
+                              <span>
+                                {job.active ? tr("Tạm dừng", "Pause") : tr("Kích hoạt", "Resume")}
+                              </span>
                             </Button>
 
                             <Button
@@ -321,31 +338,47 @@ export default function CronJobsPage() {
                               ) : (
                                 <PlayIcon className="size-3.5" />
                               )}
-                              <span>Chạy ngay</span>
+                              <span>{tr("Chạy ngay", "Run Now")}</span>
                             </Button>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs rounded-xl bg-muted/40 p-3">
                           <div>
-                            <div className="text-[11px] text-muted-foreground">Lịch chạy</div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {tr("Lịch chạy", "Schedule")}
+                            </div>
                             <div className="font-medium mt-0.5 flex items-center gap-1.5">
                               <ClockIcon className="size-3.5 text-muted-foreground shrink-0" />
                               <span>{job.scheduleLabel}</span>
                             </div>
                           </div>
                           <div>
-                            <div className="text-[11px] text-muted-foreground">Lần chạy tiếp theo</div>
-                            <div className="font-medium mt-0.5">{formatDateTime(job.nextRunAt)}</div>
-                          </div>
-                          <div>
-                            <div className="text-[11px] text-muted-foreground">Lần chạy gần nhất</div>
-                            <div className="font-medium mt-0.5">{formatDateTime(job.lastRunAt)}</div>
-                          </div>
-                          <div>
-                            <div className="text-[11px] text-muted-foreground">Thống kê phiên</div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {tr("Lần chạy tiếp theo", "Next run")}
+                            </div>
                             <div className="font-medium mt-0.5">
-                              {job.runCount} lần
+                              {job.nextRunAt
+                                ? new Date(job.nextRunAt).toLocaleString(dateLocale)
+                                : "—"}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {tr("Lần chạy gần nhất", "Last run")}
+                            </div>
+                            <div className="font-medium mt-0.5">
+                              {job.lastRunAt
+                                ? new Date(job.lastRunAt).toLocaleString(dateLocale)
+                                : "—"}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {tr("Thống kê phiên", "Run stats")}
+                            </div>
+                            <div className="font-medium mt-0.5">
+                              {job.runCount} {tr("lần", "runs")}
                               {job.lastDurationMs !== null ? ` • ${job.lastDurationMs} ms` : ""}
                             </div>
                           </div>
@@ -362,7 +395,7 @@ export default function CronJobsPage() {
                           <div className="flex items-center gap-2 flex-wrap pt-1">
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">
                               <CheckCircle2Icon className="size-3.5" />
-                              Kết quả gần nhất:
+                              {tr("Kết quả gần nhất:", "Last result:")}
                             </span>
                             {Object.entries(job.lastResult).map(([key, value]) => (
                               <span
@@ -383,7 +416,6 @@ export default function CronJobsPage() {
             </>
           )}
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

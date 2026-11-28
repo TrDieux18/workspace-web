@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/contexts/i18n-context";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -60,6 +59,7 @@ interface ImportResult {
 
 export default function ExamSchedulesPage() {
   const { userRole } = usePermissions();
+  const { t, tr, locale } = useI18n();
   const canManage =
     userRole === "SUPERADMIN" || userRole === "CNBM" || userRole === "TM";
 
@@ -214,11 +214,9 @@ export default function ExamSchedulesPage() {
   const totalPages = Math.max(1, Math.ceil(total / 20));
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
+    <>
         <DashboardHeader
-          breadcrumbs={[{ label: "Quản lý lịch thi" }]}
+          breadcrumbs={[{ label: t("nav.examSchedules") }]}
           actions={
             canManage ? (
               <div className="flex items-center gap-2">
@@ -228,7 +226,7 @@ export default function ExamSchedulesPage() {
                 >
                   <Button variant="outline" size="sm" className="gap-1.5 text-xs">
                     <DownloadIcon className="size-3.5" />
-                    <span className="hidden sm:inline">Mẫu Excel</span>
+                    <span className="hidden sm:inline">{tr("Mẫu Excel", "Excel Template")}</span>
                   </Button>
                 </a>
                 <Button
@@ -250,7 +248,7 @@ export default function ExamSchedulesPage() {
                   className="gap-1.5 text-xs bg-purple-600 hover:bg-purple-700 text-white"
                 >
                   <PlusIcon className="size-3.5" />
-                  <span className="hidden sm:inline">Thêm lịch thi</span>
+                  <span className="hidden sm:inline">{tr("Thêm lịch thi", "Add Schedule")}</span>
                 </Button>
               </div>
             ) : null
@@ -265,10 +263,13 @@ export default function ExamSchedulesPage() {
               </div>
               <div>
                 <h2 className="text-lg font-bold tracking-tight">
-                  Lịch thi ({total})
+                  {t("nav.examSchedules")} ({total})
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Tra cứu và import danh sách ca thi từ Excel hoặc Google Sheets.
+                  {tr(
+                    "Tra cứu và import danh sách ca thi từ Excel hoặc Google Sheets.",
+                    "Browse and import exam sessions from Excel or Google Sheets."
+                  )}
                 </p>
               </div>
             </div>
@@ -282,7 +283,7 @@ export default function ExamSchedulesPage() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="Mã môn, lớp, phòng, giảng viên..."
+                  placeholder={tr("Mã môn, lớp, phòng, giảng viên...", "Subject, class, room, lecturer...")}
                   className="pl-8 h-8 text-xs"
                 />
               </div>
@@ -314,32 +315,34 @@ export default function ExamSchedulesPage() {
               </div>
             ) : items.length === 0 ? (
               <div className="p-12 text-center text-xs text-muted-foreground">
-                Chưa có dữ liệu lịch thi phù hợp.
+                {tr("Chưa có dữ liệu lịch thi phù hợp.", "No matching exam schedules found.")}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b bg-muted/30 text-left text-muted-foreground">
-                      <th className="py-2.5 px-3">Ngày thi</th>
-                      <th className="py-2.5 px-3">Ca</th>
-                      <th className="py-2.5 px-3">Mã môn</th>
-                      <th className="py-2.5 px-3">Lớp</th>
-                      <th className="py-2.5 px-3">Phòng / Tòa</th>
-                      <th className="py-2.5 px-3">Loại thi</th>
-                      <th className="py-2.5 px-3">Giảng viên</th>
-                      <th className="py-2.5 px-3">Giám thị</th>
-                      {canManage && <th className="py-2.5 px-3 text-right">Xóa</th>}
+                      <th className="py-2.5 px-3">{tr("Ngày thi", "Exam Date")}</th>
+                      <th className="py-2.5 px-3">{tr("Ca", "Session")}</th>
+                      <th className="py-2.5 px-3">{tr("Mã môn", "Subject")}</th>
+                      <th className="py-2.5 px-3">{tr("Lớp", "Class")}</th>
+                      <th className="py-2.5 px-3">{tr("Phòng / Tòa", "Room / Building")}</th>
+                      <th className="py-2.5 px-3">{tr("Loại thi", "Format")}</th>
+                      <th className="py-2.5 px-3">{tr("Giảng viên", "Lecturer")}</th>
+                      <th className="py-2.5 px-3">{tr("Giám thị", "Proctors")}</th>
+                      {canManage && <th className="py-2.5 px-3 text-right">{t("common.delete")}</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
                     {items.map((item) => (
                       <tr key={item.id} className="hover:bg-muted/20">
                         <td className="py-2.5 px-3 font-medium">
-                          {new Date(item.examDate).toLocaleDateString("vi-VN")}
+                          {new Date(item.examDate).toLocaleDateString(
+                            locale === "vi" ? "vi-VN" : "en-US"
+                          )}
                         </td>
                         <td className="py-2.5 px-3 font-semibold text-purple-600">
-                          Ca {item.examSession}
+                          {tr(`Ca ${item.examSession}`, `Session ${item.examSession}`)}
                         </td>
                         <td className="py-2.5 px-3 font-semibold">
                           {item.subjectCode || "-"}
@@ -586,13 +589,13 @@ export default function ExamSchedulesPage() {
                 </div>
               </div>
 
-              <DialogFooter className="pt-2">
+            <DialogFooter className="pt-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setCreateOpen(false)}
                 >
-                  Hủy
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -600,13 +603,12 @@ export default function ExamSchedulesPage() {
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                 >
                   {isCreating && <Loader2Icon className="size-3.5 animate-spin mr-1" />}
-                  Lưu lịch thi
+                  {t("common.save")}
                 </Button>
               </DialogFooter>
             </form>
           </DialogContent>
         </Dialog>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +16,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
   Table,
   TableBody,
@@ -92,7 +90,7 @@ function getInitials(name: string, email: string): string {
 }
 
 export default function UsersPage() {
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
   const { isLoading: isAuthLoading } = useAuth();
   const {
     isAdmin,
@@ -298,76 +296,77 @@ export default function UsersPage() {
     : [];
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <DashboardHeader
-          breadcrumbs={[{ label: t("nav.users") }]}
-          actions={
-            isAdmin ? (
-              <div className="flex items-center gap-2">
-                {canExport && (
-                  <Button size="sm" variant="outline" onClick={handleExport}>
-                    <DownloadIcon className="size-4" />
-                    <span className="hidden sm:inline">Export Excel</span>
+    <>
+      <DashboardHeader
+        breadcrumbs={[{ label: t("nav.users") }]}
+        actions={
+          isAdmin ? (
+            <div className="flex items-center gap-2">
+              {canExport && (
+                <Button size="sm" variant="outline" onClick={handleExport}>
+                  <DownloadIcon className="size-4" />
+                  <span className="hidden sm:inline">{tr("Xuất Excel", "Export Excel")}</span>
+                </Button>
+              )}
+              {canCreateUsers && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setImportFile(null);
+                      setImportResult(null);
+                      setImportError(null);
+                      setImportOpen(true);
+                    }}
+                  >
+                    <UploadIcon className="size-4" />
+                    <span className="hidden sm:inline">Import</span>
                   </Button>
-                )}
-                {canCreateUsers && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setImportFile(null);
-                        setImportResult(null);
-                        setImportError(null);
-                        setImportOpen(true);
-                      }}
-                    >
-                      <UploadIcon className="size-4" />
-                      <span className="hidden sm:inline">Import</span>
-                    </Button>
-                    <Button size="sm" onClick={openCreateDialog}>
-                      <PlusIcon className="size-4" />
-                      <span>Thêm mới</span>
-                    </Button>
-                  </>
-                )}
-              </div>
-            ) : null
-          }
-        />
+                  <Button size="sm" onClick={openCreateDialog}>
+                    <PlusIcon className="size-4" />
+                    <span>{tr("Thêm mới", "Add user")}</span>
+                  </Button>
+                </>
+              )}
+            </div>
+          ) : null
+        }
+      />
 
-        {!isAuthLoading && !isAdmin ? (
-          <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-4xl mx-auto w-full">
-            <div className="rounded-2xl border bg-card p-10 text-center space-y-3">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-                <ShieldAlertIcon className="size-6" />
-              </div>
-              <h2 className="text-lg font-bold">Không có quyền truy cập</h2>
-              <p className="text-sm text-muted-foreground">
-                Chỉ tài khoản SUPERADMIN hoặc CNBM mới được phép quản lý danh sách người dùng.
+      {!isAuthLoading && !isAdmin ? (
+        <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-4xl mx-auto w-full">
+          <div className="rounded-2xl border bg-card p-10 text-center space-y-3">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <ShieldAlertIcon className="size-6" />
+            </div>
+            <h2 className="text-lg font-bold">{tr("Không có quyền truy cập", "Access denied")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {tr(
+                "Chỉ tài khoản SUPERADMIN hoặc CNBM mới được phép quản lý danh sách người dùng.",
+                "Only SUPERADMIN or CNBM accounts can manage users."
+              )}
+            </p>
+            <Button variant="outline" size="sm" render={<Link href="/dashboard" />}>
+              {tr("Quay lại Trang chủ", "Back to Home")}
+            </Button>
+          </div>
+        </div>
+      ) : (
+      <>
+      <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-6xl mx-auto w-full">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <UsersIcon className="size-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight">{t("nav.users")}</h1>
+              <p className="text-xs text-muted-foreground">
+                {tr("Tổng số:", "Total:")} {meta.total} {tr("tài khoản", "accounts")}
               </p>
-              <Button variant="outline" size="sm" render={<Link href="/dashboard" />}>
-                Quay lại Trang chủ
-              </Button>
             </div>
           </div>
-        ) : (
-        <>
-        <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-6xl mx-auto w-full">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <UsersIcon className="size-5" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight">{t("nav.users")}</h1>
-                <p className="text-xs text-muted-foreground">
-                  Tổng số: {meta.total} tài khoản
-                </p>
-              </div>
-            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
@@ -705,11 +704,10 @@ export default function UsersPage() {
                 </Button>
               </DialogFooter>
             </form>
-          </DialogContent>
-        </Dialog>
-        </>
-        )}
-      </SidebarInset>
-    </SidebarProvider>
+        </DialogContent>
+      </Dialog>
+      </>
+      )}
+    </>
   );
 }
