@@ -196,7 +196,7 @@ function DashboardContent() {
         </DashboardHeader>
 
         {/* Main Body */}
-        <div className="flex flex-1 flex-col p-3 sm:p-4 md:p-6 overflow-hidden">
+        <div className="flex flex-1 min-w-0 flex-col p-3 sm:p-4 md:p-6 overflow-hidden">
           {activeView === "board" ? (
             <KanbanBoard
               key={`board-${refreshTrigger}`}

@@ -12,8 +12,6 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { NotificationBell } from "@/components/notification-bell";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { LanguageToggle } from "@/components/language-toggle";
 import { useWorkspace } from "@/contexts/workspace-context";
 
 interface BreadcrumbPart {
@@ -38,15 +36,18 @@ export function DashboardHeader({
   const { currentWorkspace } = useWorkspace();
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b bg-background/95 backdrop-blur-xs px-3 sm:px-4 md:px-6 transition-[width,height] ease-linear z-10 sticky top-0">
+    <header className="flex h-16 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b bg-background/95 backdrop-blur-xs px-3 sm:px-4 md:px-6 transition-[width,height] ease-linear z-10 sticky top-0">
       {/* Left: Sidebar trigger & Breadcrumbs */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 sm:mr-2 data-vertical:h-4" />
-        <Breadcrumb>
-          <BreadcrumbList className="text-xs">
-            <BreadcrumbItem className="hidden sm:inline-flex">
-              <BreadcrumbLink href="/dashboard">
+        <Breadcrumb className="min-w-0 overflow-hidden">
+          <BreadcrumbList className="text-xs flex-nowrap">
+            <BreadcrumbItem className="hidden sm:inline-flex min-w-0">
+              <BreadcrumbLink
+                href="/dashboard"
+                className="truncate max-w-[120px] lg:max-w-[200px] block"
+              >
                 {currentWorkspace?.name || "Workspace"}
               </BreadcrumbLink>
             </BreadcrumbItem>
@@ -82,16 +83,10 @@ export function DashboardHeader({
         </Breadcrumb>
       </div>
 
-      {/* Center & Right: Search/Filters, Language, Theme, Notifications & Actions */}
+      {/* Center & Right: Search/Filters, Notifications & Actions */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Custom view switchers or search passed via children */}
         {children}
-
-        {/* Language Switcher */}
-        <LanguageToggle />
-
-        {/* Theme Switcher (Light / Dark / System) */}
-        <ThemeToggle />
 
         {/* Notifications */}
         <NotificationBell />

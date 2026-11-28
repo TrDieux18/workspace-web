@@ -21,8 +21,20 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { ChevronsUpDownIcon, BadgeCheckIcon, BellIcon, LogOutIcon, UserIcon } from "lucide-react"
+import {
+  ChevronsUpDownIcon,
+  BadgeCheckIcon,
+  BellIcon,
+  GlobeIcon,
+  LaptopIcon,
+  LogOutIcon,
+  MoonIcon,
+  SunIcon,
+  UserIcon,
+} from "lucide-react"
 import { useI18n } from "@/contexts/i18n-context"
+import { useTheme } from "@/contexts/theme-context"
+import { cn } from "@/lib/utils"
 
 function getUserInitials(name: string, email: string): string {
   const source = (name || email || "U").trim()
@@ -44,7 +56,8 @@ export function NavUser({
 }) {
   const { isMobile } = useSidebar()
   const { logout } = useAuth()
-  const { t } = useI18n()
+  const { t, locale, setLocale } = useI18n()
+  const { theme, setTheme } = useTheme()
   const initials = getUserInitials(user.name, user.email)
   return (
     <SidebarMenu>
@@ -66,7 +79,7 @@ export function NavUser({
             <ChevronsUpDownIcon className="ml-auto size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-fit"
+            className="min-w-60"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
@@ -100,6 +113,86 @@ export function NavUser({
                 <span>{t("inbox.notifications")}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <div
+              className="px-2 py-1.5 space-y-2 text-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
+                  <GlobeIcon className="size-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>{locale === "vi" ? "Ngôn ngữ" : "Language"}</span>
+                </span>
+                <div className="inline-flex items-center rounded-md border bg-muted/60 p-0.5">
+                  {(["vi", "en"] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      aria-pressed={locale === lang}
+                      onClick={() => setLocale(lang)}
+                      className={cn(
+                        "rounded px-2 py-0.5 text-[11px] font-semibold uppercase transition-colors cursor-pointer",
+                        locale === lang
+                          ? "bg-background text-foreground shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {lang}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
+                  <SunIcon className="size-3.5 text-amber-500" />
+                  <span>{locale === "vi" ? "Giao diện" : "Theme"}</span>
+                </span>
+                <div className="inline-flex items-center rounded-md border bg-muted/60 p-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={theme === "light"}
+                    title={locale === "vi" ? "Sáng" : "Light"}
+                    onClick={() => setTheme("light")}
+                    className={cn(
+                      "rounded p-1 transition-colors cursor-pointer",
+                      theme === "light"
+                        ? "bg-background text-amber-500 shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <SunIcon className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={theme === "dark"}
+                    title={locale === "vi" ? "Tối" : "Dark"}
+                    onClick={() => setTheme("dark")}
+                    className={cn(
+                      "rounded p-1 transition-colors cursor-pointer",
+                      theme === "dark"
+                        ? "bg-background text-purple-400 shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <MoonIcon className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={theme === "system"}
+                    title={locale === "vi" ? "Hệ thống" : "System"}
+                    onClick={() => setTheme("system")}
+                    className={cn(
+                      "rounded p-1 transition-colors cursor-pointer",
+                      theme === "system"
+                        ? "bg-background text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <LaptopIcon className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">
               <LogOutIcon />

@@ -86,7 +86,7 @@ export function TaskCard({
       onDragStart={handleDragStart}
       onClick={() => onClick(activity)}
       className={cn(
-        "group relative flex flex-col rounded-xl border bg-card shadow-xs transition-all duration-150 hover:border-primary/40 hover:shadow-md cursor-grab active:cursor-grabbing",
+        "group relative flex min-w-0 flex-col rounded-xl border bg-card shadow-xs transition-all duration-150 hover:border-primary/40 hover:shadow-md cursor-grab active:cursor-grabbing",
         cardSize === "small"
           ? "gap-1.5 p-2.5"
           : cardSize === "large"
@@ -124,7 +124,7 @@ export function TaskCard({
       {/* Task Title */}
       <h4
         className={cn(
-          "text-sm font-medium leading-snug line-clamp-2 text-foreground group-hover:text-primary transition-colors",
+          "text-sm font-medium leading-snug line-clamp-2 break-words text-foreground group-hover:text-primary transition-colors",
           activity.status === "completed" && "line-through text-muted-foreground"
         )}
       >
@@ -133,7 +133,7 @@ export function TaskCard({
 
       {/* Description / Event Location */}
       {isShown("description") && activity.description && (
-        <p className="text-xs text-muted-foreground line-clamp-1">
+        <p className="text-xs text-muted-foreground line-clamp-1 break-words">
           {activity.description}
         </p>
       )}

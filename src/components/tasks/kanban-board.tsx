@@ -266,7 +266,7 @@ export function KanbanBoard({
   });
 
   return (
-    <div className="flex flex-1 flex-col h-full overflow-hidden">
+    <div className="flex flex-1 flex-col h-full min-w-0 overflow-hidden">
       <div className="flex items-center justify-between pb-3 sm:pb-4 gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs sm:text-sm font-semibold text-foreground">
@@ -357,7 +357,7 @@ export function KanbanBoard({
         </div>
       </div>
 
-      <div className="flex flex-1 gap-4 overflow-x-auto pb-4 pt-1 items-start">
+      <div className="flex flex-1 min-w-0 w-full gap-4 overflow-x-auto pb-4 pt-1 items-start">
         {stages.map((stage) => {
           const stageActivities = filteredActivities.filter(
             (a) => a.stageId === stage.id
