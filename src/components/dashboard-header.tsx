@@ -47,7 +47,7 @@ export function DashboardHeader({
       {/* Left: Sidebar trigger & Breadcrumbs */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-1 sm:mr-2 data-vertical:h-4" />
+        <Separator orientation="vertical" className="mr-1 sm:mr-2 data-[orientation=vertical]:h-4" />
         <Breadcrumb className="min-w-0 overflow-hidden">
           <BreadcrumbList className="text-xs flex-nowrap">
             <BreadcrumbItem className="hidden sm:inline-flex min-w-0">

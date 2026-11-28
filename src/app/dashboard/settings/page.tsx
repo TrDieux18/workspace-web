@@ -9,6 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api-client";
 import { useI18n } from "@/contexts/i18n-context";
 import { NotificationPreferencesCard } from "@/components/notification-preferences-card";
@@ -43,6 +51,12 @@ export default function WorkspaceSettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
@@ -88,11 +102,15 @@ export default function WorkspaceSettingsPage() {
 
     setAvatarError(null);
     if (!file.type.startsWith("image/")) {
-      setAvatarError("Vui lòng chọn tệp hình ảnh.");
+      setAvatarError(
+        tr("Vui lòng chọn tệp hình ảnh.", "Please select an image file.")
+      );
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setAvatarError("Dung lượng ảnh tối đa 5MB.");
+      setAvatarError(
+        tr("Dung lượng ảnh tối đa 5MB.", "Maximum image size is 5MB.")
+      );
       return;
     }
 
@@ -104,7 +122,9 @@ export default function WorkspaceSettingsPage() {
       await refreshWorkspaces();
     } catch (err: unknown) {
       setAvatarError(
-        err instanceof Error ? err.message : "Không thể tải lên ảnh đại diện"
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tải lên ảnh đại diện", "Could not upload avatar")
       );
     } finally {
       setIsUploadingAvatar(false);
@@ -138,41 +158,69 @@ export default function WorkspaceSettingsPage() {
     }
   };
 
+  const openLeaveDialog = () => {
+    setLeaveError(null);
+    setLeaveDialogOpen(true);
+  };
+
   const handleLeaveWorkspace = async () => {
     if (!currentWorkspace?.id) return;
-    if (!confirm(`Bạn có chắc muốn rời khỏi workspace "${currentWorkspace.name}"?`)) {
-      return;
-    }
+    setLeaveError(null);
+    setIsLeaving(true);
     try {
       await apiClient.post(`/workspaces/${currentWorkspace.id}/leave`);
+      setLeaveDialogOpen(false);
       setCurrentWorkspace(null);
       await refreshWorkspaces();
       router.push("/dashboard");
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Không thể rời khỏi workspace");
+      setLeaveError(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể rời khỏi workspace.", "Could not leave workspace.")
+      );
+    } finally {
+      setIsLeaving(false);
     }
   };
 
-  const handleDeleteWorkspace = async () => {
-    if (!currentWorkspace?.id) return;
-    const confirmName = prompt(
-      `Hành động này không thể hoàn tác! Vui lòng nhập đúng tên workspace "${currentWorkspace.name}" để xác nhận xóa:`
-    );
+  const openDeleteDialog = () => {
+    setDeleteConfirmInput("");
+    setDeleteError(null);
+    setDeleteDialogOpen(true);
+  };
 
-    if (confirmName !== currentWorkspace.name) {
-      alert("Tên workspace không khớp. Hủy thao tác xóa.");
+  const handleDeleteWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentWorkspace?.id) return;
+
+    if (deleteConfirmInput.trim() !== currentWorkspace.name) {
+      setDeleteError(
+        tr(
+          "Tên workspace không khớp. Vui lòng nhập chính xác để xác nhận.",
+          "Workspace name does not match. Please enter it exactly to confirm."
+        )
+      );
       return;
     }
 
+    setDeleteError(null);
     setIsDeleting(true);
     try {
       await apiClient.delete(`/workspaces/${currentWorkspace.id}`);
+      setDeleteDialogOpen(false);
       setCurrentWorkspace(null);
       await refreshWorkspaces();
       router.push("/dashboard");
-    } catch (err) {
-      console.error("Lỗi khi xóa workspace:", err);
-      alert("Chỉ chủ sở hữu (Owner) mới có quyền xóa workspace này.");
+    } catch (err: unknown) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : tr(
+              "Chỉ chủ sở hữu (Owner) mới có quyền xóa workspace này.",
+              "Only the workspace owner can delete this workspace."
+            )
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -387,7 +435,8 @@ export default function WorkspaceSettingsPage() {
                 <Button
                   type="button"
                   variant="destructive"
-                  onClick={handleLeaveWorkspace}
+                  onClick={openLeaveDialog}
+                  disabled={isLeaving}
                   className="gap-2 shadow-xs"
                 >
                   <LogOutIcon className="size-4" />
@@ -398,7 +447,7 @@ export default function WorkspaceSettingsPage() {
                 <Button
                   type="button"
                   variant="destructive"
-                  onClick={handleDeleteWorkspace}
+                  onClick={openDeleteDialog}
                   disabled={isDeleting}
                   className="gap-2 shadow-xs"
                 >
@@ -413,6 +462,159 @@ export default function WorkspaceSettingsPage() {
             </div>
           </div>
         </div>
+
+        {/* Confirm Delete Workspace Dialog */}
+        <Dialog
+          open={deleteDialogOpen}
+          onOpenChange={(open) => {
+            if (!isDeleting) {
+              setDeleteDialogOpen(open);
+              if (!open) setDeleteError(null);
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-destructive/10">
+                  <AlertTriangleIcon className="size-4" />
+                </span>
+                <span>
+                  {tr("Xác nhận xóa Workspace", "Confirm Workspace Deletion")}
+                </span>
+              </DialogTitle>
+              <DialogDescription>
+                {tr(
+                  "Hành động này không thể hoàn tác. Toàn bộ công việc, quy trình, tài liệu và thành viên thuộc workspace này sẽ bị xóa vĩnh viễn.",
+                  "This action cannot be undone. All tasks, stages, documents, and memberships in this workspace will be permanently deleted."
+                )}
+              </DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleDeleteWorkspace} className="space-y-4">
+              <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-muted-foreground space-y-1.5">
+                <p>
+                  {tr(
+                    "Vui lòng nhập chính xác tên workspace dưới đây để xác nhận:",
+                    "Please type the workspace name below to confirm:"
+                  )}
+                </p>
+                <p className="font-mono font-semibold text-foreground select-all">
+                  {currentWorkspace?.name}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="delete-workspace-confirm">
+                  {tr(
+                    "Nhập tên workspace để xác nhận",
+                    "Type workspace name to confirm"
+                  )}
+                </Label>
+                <Input
+                  id="delete-workspace-confirm"
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                  placeholder={currentWorkspace?.name || ""}
+                  disabled={isDeleting}
+                  autoFocus
+                />
+              </div>
+
+              {deleteError && (
+                <div className="rounded-md border border-destructive/20 bg-destructive/10 p-2.5 text-xs font-medium text-destructive">
+                  {deleteError}
+                </div>
+              )}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeleteDialogOpen(false)}
+                  disabled={isDeleting}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={
+                    isDeleting ||
+                    deleteConfirmInput.trim() !== (currentWorkspace?.name || "")
+                  }
+                  className="gap-1.5"
+                >
+                  {isDeleting ? (
+                    <Loader2Icon className="size-4 animate-spin" />
+                  ) : (
+                    <Trash2Icon className="size-4" />
+                  )}
+                  <span>{tr("Xóa vĩnh viễn", "Delete permanently")}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Confirm Leave Workspace Dialog */}
+        <Dialog
+          open={leaveDialogOpen}
+          onOpenChange={(open) => {
+            if (!isLeaving) {
+              setLeaveDialogOpen(open);
+              if (!open) setLeaveError(null);
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-destructive/10">
+                  <LogOutIcon className="size-4" />
+                </span>
+                <span>{tr("Rời khỏi Workspace", "Leave Workspace")}</span>
+              </DialogTitle>
+              <DialogDescription>
+                {tr(
+                  `Bạn có chắc muốn rời khỏi workspace "${currentWorkspace?.name || ""}"? Bạn sẽ cần được mời lại nếu muốn tiếp tục tham gia.`,
+                  `Are you sure you want to leave "${currentWorkspace?.name || ""}"? You will need a new invitation to rejoin.`
+                )}
+              </DialogDescription>
+            </DialogHeader>
+
+            {leaveError && (
+              <div className="rounded-md border border-destructive/20 bg-destructive/10 p-2.5 text-xs font-medium text-destructive">
+                {leaveError}
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setLeaveDialogOpen(false)}
+                disabled={isLeaving}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleLeaveWorkspace}
+                disabled={isLeaving}
+                className="gap-1.5"
+              >
+                {isLeaving ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : (
+                  <LogOutIcon className="size-4" />
+                )}
+                <span>{tr("Xác nhận rời", "Confirm leave")}</span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
     </>
   );
 }
