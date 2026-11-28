@@ -32,6 +32,7 @@ interface KanbanColumnProps {
   onQuickAddTask: (stageId: string, name: string) => Promise<void>;
   onUpdateStage?: (stageId: string, data: { title?: string; color?: string }) => Promise<void>;
   onDeleteStage?: (stageId: string) => Promise<void>;
+  canManageStages?: boolean;
   draggingActivityId?: string | null;
   viewSettings?: WorkspaceViewSetting | null;
   nowMs?: number;
@@ -55,6 +56,7 @@ export function KanbanColumn({
   onQuickAddTask,
   onUpdateStage,
   onDeleteStage,
+  canManageStages = false,
   draggingActivityId,
   viewSettings,
   nowMs = 0,
@@ -142,7 +144,7 @@ export function KanbanColumn({
             className="size-2.5 rounded-full ring-2 ring-background shadow-xs shrink-0"
             style={{ backgroundColor: stage.color || "#3B82F6" }}
           />
-          {isEditingTitle ? (
+          {isEditingTitle && canManageStages ? (
             <form onSubmit={handleSaveTitle} className="flex-1">
               <Input
                 autoFocus
@@ -154,8 +156,13 @@ export function KanbanColumn({
             </form>
           ) : (
             <h3
-              onDoubleClick={() => setIsEditingTitle(true)}
-              className="font-semibold text-sm tracking-tight text-foreground truncate cursor-pointer hover:text-primary transition-colors"
+              onDoubleClick={() => {
+                if (canManageStages) setIsEditingTitle(true);
+              }}
+              className={cn(
+                "font-semibold text-sm tracking-tight text-foreground truncate transition-colors",
+                canManageStages && "cursor-pointer hover:text-primary"
+              )}
             >
               {stage.title}
             </h3>
@@ -175,7 +182,8 @@ export function KanbanColumn({
             <PlusIcon className="size-4" />
           </Button>
 
-          <DropdownMenu>
+          {canManageStages && (
+            <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button
@@ -233,6 +241,7 @@ export function KanbanColumn({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
         </div>
       </div>
 

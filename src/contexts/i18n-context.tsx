@@ -55,6 +55,7 @@ export interface Translations {
     admin: string;
     newWorkspace: string;
     switchWorkspace: string;
+    guide: string;
     logout: string;
   };
   tasks: {
@@ -276,6 +277,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       admin: "Cài đặt & Quản trị",
       newWorkspace: "Tạo Workspace mới",
       switchWorkspace: "Chuyển Workspace",
+      guide: "Hướng dẫn sử dụng",
       logout: "Đăng xuất",
     },
     tasks: {
@@ -495,6 +497,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       admin: "Settings & Admin",
       newWorkspace: "Create Workspace",
       switchWorkspace: "Switch Workspace",
+      guide: "User Guide",
       logout: "Log out",
     },
     tasks: {

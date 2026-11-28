@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import { markOnboardingPending } from "@/contexts/onboarding-context";
 
 export interface User {
   id: string;
@@ -41,6 +42,11 @@ interface AuthContextType {
   isLoading: boolean;
   login: (dto: LoginDto, redirectTo?: string) => Promise<void>;
   register: (dto: RegisterDto) => Promise<void>;
+  loginWithGoogle: (
+    code: string,
+    redirectUri: string,
+    redirectTo?: string
+  ) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -141,7 +147,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userData: User = data.user;
     setUser(userData);
     localStorage.setItem("user", JSON.stringify(userData));
+    markOnboardingPending(userData.id);
     router.push("/dashboard");
+  };
+
+  const loginWithGoogle = async (
+    code: string,
+    redirectUri: string,
+    redirectTo?: string
+  ) => {
+    const res = await fetch("/api/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, redirectUri }),
+    });
+
+    const data = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      throw new Error(data?.message || "Đăng nhập Google thất bại");
+    }
+
+    const userData: User = data.user;
+    setUser(userData);
+    localStorage.setItem("user", JSON.stringify(userData));
+    if (data.isNewUser) {
+      markOnboardingPending(userData.id);
+    }
+
+    const safeRedirect =
+      redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+        ? redirectTo
+        : "/dashboard";
+    router.push(safeRedirect);
   };
 
   const logout = async () => {
@@ -172,6 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         register,
+        loginWithGoogle,
         logout,
         refreshProfile,
       }}

@@ -24,6 +24,7 @@ import {
   CheckIcon,
 } from "lucide-react";
 import { useI18n } from "@/contexts/i18n-context";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface KanbanBoardProps {
   onSelectTask: (activity: Activity) => void;
@@ -51,6 +52,7 @@ export function KanbanBoard({
     isLoading: isWorkspaceLoading,
   } = useWorkspace();
   const { t } = useI18n();
+  const { canManageStages } = usePermissions();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -370,64 +372,67 @@ export function KanbanBoard({
               onTaskClick={onSelectTask}
               onDropTask={handleDropTask}
               onQuickAddTask={handleQuickAddTask}
-              onUpdateStage={handleUpdateStage}
-              onDeleteStage={handleDeleteStage}
+              onUpdateStage={canManageStages ? handleUpdateStage : undefined}
+              onDeleteStage={canManageStages ? handleDeleteStage : undefined}
+              canManageStages={canManageStages}
               viewSettings={viewSettings}
               nowMs={nowMs}
             />
           );
         })}
 
-        <div className="flex h-fit min-w-[240px] max-w-[280px] flex-col rounded-2xl border border-dashed border-border/80 p-3 hover:border-purple-500/50 transition-colors">
-          {isAddingStage ? (
-            <form onSubmit={handleCreateStage} className="space-y-2">
-              <Input
-                autoFocus
-                placeholder={t("stages.stageNamePlaceholder")}
-                value={newStageTitle}
-                onChange={(e) => setNewStageTitle(e.target.value)}
-                disabled={isCreatingStage}
-                className="h-8 text-xs bg-card"
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setIsAddingStage(false);
-                }}
-              />
-              <div className="flex items-center justify-end gap-1.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsAddingStage(false)}
+        {canManageStages && (
+          <div className="flex h-fit min-w-[240px] max-w-[280px] flex-col rounded-2xl border border-dashed border-border/80 p-3 hover:border-purple-500/50 transition-colors">
+            {isAddingStage ? (
+              <form onSubmit={handleCreateStage} className="space-y-2">
+                <Input
+                  autoFocus
+                  placeholder={t("stages.stageNamePlaceholder")}
+                  value={newStageTitle}
+                  onChange={(e) => setNewStageTitle(e.target.value)}
                   disabled={isCreatingStage}
-                  className="h-7 text-xs px-2"
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isCreatingStage || !newStageTitle.trim()}
-                  className="h-7 text-xs px-2.5 bg-purple-600 hover:bg-purple-700 text-white"
-                >
-                  {isCreatingStage ? (
-                    <Loader2Icon className="size-3 animate-spin" />
-                  ) : (
-                    t("common.create")
-                  )}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsAddingStage(true)}
-              className="flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-muted-foreground hover:text-purple-600 transition-colors cursor-pointer"
-            >
-              <PlusIcon className="size-4" />
-              <span>{t("stages.addStage")}</span>
-            </button>
-          )}
-        </div>
+                  className="h-8 text-xs bg-card"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setIsAddingStage(false);
+                  }}
+                />
+                <div className="flex items-center justify-end gap-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsAddingStage(false)}
+                    disabled={isCreatingStage}
+                    className="h-7 text-xs px-2"
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isCreatingStage || !newStageTitle.trim()}
+                    className="h-7 text-xs px-2.5 bg-purple-600 hover:bg-purple-700 text-white"
+                  >
+                    {isCreatingStage ? (
+                      <Loader2Icon className="size-3 animate-spin" />
+                    ) : (
+                      t("common.create")
+                    )}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsAddingStage(true)}
+                className="flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-muted-foreground hover:text-purple-600 transition-colors cursor-pointer"
+              >
+                <PlusIcon className="size-4" />
+                <span>{t("stages.addStage")}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

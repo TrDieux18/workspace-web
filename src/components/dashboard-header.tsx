@@ -12,7 +12,11 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { NotificationBell } from "@/components/notification-bell";
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/contexts/i18n-context";
+import { useOptionalOnboarding } from "@/contexts/onboarding-context";
 import { useWorkspace } from "@/contexts/workspace-context";
+import { HelpCircleIcon } from "lucide-react";
 
 interface BreadcrumbPart {
   label: string;
@@ -34,6 +38,8 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   const finalAction = action || actions;
   const { currentWorkspace } = useWorkspace();
+  const { t } = useI18n();
+  const onboarding = useOptionalOnboarding();
 
   return (
     <header className="flex h-16 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b bg-background/95 backdrop-blur-xs px-3 sm:px-4 md:px-6 transition-[width,height] ease-linear z-10 sticky top-0">
@@ -87,6 +93,21 @@ export function DashboardHeader({
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Custom view switchers or search passed via children */}
         {children}
+
+        {/* Help / User Guide */}
+        {onboarding && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onboarding.openGuide}
+            aria-label={t("nav.guide")}
+            title={t("nav.guide")}
+            className="size-8 text-muted-foreground hover:text-foreground"
+          >
+            <HelpCircleIcon className="size-4" />
+          </Button>
+        )}
 
         {/* Notifications */}
         <NotificationBell />

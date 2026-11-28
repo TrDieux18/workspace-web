@@ -3,14 +3,17 @@ import { getApiGatewayUrl, isSecureCookie } from "@/lib/server-env";
 
 export async function POST(request: NextRequest) {
   const accessToken = request.cookies.get("accessToken")?.value;
+  const refreshToken = request.cookies.get("refreshToken")?.value;
 
   if (accessToken) {
     try {
       await fetch(`${getApiGatewayUrl()}/auth/logout`, {
         method: "POST",
         headers: {
+          "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
         signal: AbortSignal.timeout(3000),
       });
     } catch {

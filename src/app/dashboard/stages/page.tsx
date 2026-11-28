@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/contexts/i18n-context";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +49,7 @@ const PRESET_COLORS = [
 export default function StagesPage() {
   const { currentWorkspace, refreshWorkspaces } = useWorkspace();
   const { t } = useI18n();
+  const { canManageStages } = usePermissions();
   const [stages, setStages] = useState<Stage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -150,6 +152,7 @@ export default function StagesPage() {
   };
 
   const handleMove = async (index: number, direction: "up" | "down") => {
+    if (!canManageStages || !currentWorkspace?.id) return;
     const targetIndex = direction === "up" ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= stages.length) return;
 
@@ -162,7 +165,8 @@ export default function StagesPage() {
 
     try {
       await apiClient.post("/stages/reorder", {
-        stageIds: newStages.map((s) => s.id),
+        workspaceId: currentWorkspace.id,
+        stages: newStages.map((s, position) => ({ id: s.id, position })),
       });
       await refreshWorkspaces();
     } catch (err) {
@@ -182,14 +186,16 @@ export default function StagesPage() {
             { label: t("stages.title") },
           ]}
           actions={
-            <Button
-              size="sm"
-              onClick={() => setAddDialogOpen(true)}
-              className="gap-1.5 shadow-xs bg-purple-600 hover:bg-purple-700 text-white font-medium"
-            >
-              <PlusIcon className="size-4" />
-              <span>{t("stages.addStage")}</span>
-            </Button>
+            canManageStages ? (
+              <Button
+                size="sm"
+                onClick={() => setAddDialogOpen(true)}
+                className="gap-1.5 shadow-xs bg-purple-600 hover:bg-purple-700 text-white font-medium"
+              >
+                <PlusIcon className="size-4" />
+                <span>{t("stages.addStage")}</span>
+              </Button>
+            ) : null
           }
         />
 
@@ -205,6 +211,12 @@ export default function StagesPage() {
             </p>
           </div>
 
+          {!canManageStages && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+              Chỉ Owner hoặc Admin của workspace mới có quyền chỉnh sửa cột quy trình. Bạn đang xem ở chế độ chỉ đọc.
+            </div>
+          )}
+
           {isLoading ? (
             <div className="flex h-64 items-center justify-center">
               <Loader2Icon className="size-8 animate-spin text-purple-600" />
@@ -215,13 +227,15 @@ export default function StagesPage() {
               <p className="text-xs text-muted-foreground mt-1">
                 {t("stages.addStageDesc")}
               </p>
-              <Button
-                size="sm"
-                onClick={() => setAddDialogOpen(true)}
-                className="mt-4 text-xs h-8 bg-purple-600 hover:bg-purple-700 text-white"
-              >
-                {t("stages.addStage")}
-              </Button>
+              {canManageStages && (
+                <Button
+                  size="sm"
+                  onClick={() => setAddDialogOpen(true)}
+                  className="mt-4 text-xs h-8 bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  {t("stages.addStage")}
+                </Button>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -249,55 +263,57 @@ export default function StagesPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      {/* Move Up / Down */}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={idx === 0}
-                        onClick={() => handleMove(idx, "up")}
-                        className="size-8"
-                        title={t("stages.moveUp")}
-                      >
-                        <ArrowUpIcon className="size-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={idx === stages.length - 1}
-                        onClick={() => handleMove(idx, "down")}
-                        className="size-8"
-                        title={t("stages.moveDown")}
-                      >
-                        <ArrowDownIcon className="size-4" />
-                      </Button>
+                    {canManageStages && (
+                      <div className="flex items-center gap-1.5">
+                        {/* Move Up / Down */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={idx === 0}
+                          onClick={() => handleMove(idx, "up")}
+                          className="size-8"
+                          title={t("stages.moveUp")}
+                        >
+                          <ArrowUpIcon className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={idx === stages.length - 1}
+                          onClick={() => handleMove(idx, "down")}
+                          className="size-8"
+                          title={t("stages.moveDown")}
+                        >
+                          <ArrowDownIcon className="size-4" />
+                        </Button>
 
-                      {/* Edit Button */}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          setEditStage(stage);
-                          setEditTitle(stage.title);
-                          setEditColor(stage.color || "#8B5CF6");
-                        }}
-                        className="size-8 text-muted-foreground hover:text-foreground"
-                        title={t("common.save")}
-                      >
-                        <Edit2Icon className="size-4" />
-                      </Button>
+                        {/* Edit Button */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            setEditStage(stage);
+                            setEditTitle(stage.title);
+                            setEditColor(stage.color || "#8B5CF6");
+                          }}
+                          className="size-8 text-muted-foreground hover:text-foreground"
+                          title={t("common.save")}
+                        >
+                          <Edit2Icon className="size-4" />
+                        </Button>
 
-                      {/* Delete Button */}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteStage(stage)}
-                        className="size-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
-                        title={t("stages.deleteStage")}
-                      >
-                        <Trash2Icon className="size-4" />
-                      </Button>
-                    </div>
+                        {/* Delete Button */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeleteStage(stage)}
+                          className="size-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                          title={t("stages.deleteStage")}
+                        >
+                          <Trash2Icon className="size-4" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

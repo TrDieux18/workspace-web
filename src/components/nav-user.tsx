@@ -26,6 +26,7 @@ import {
   BadgeCheckIcon,
   BellIcon,
   GlobeIcon,
+  HelpCircleIcon,
   LaptopIcon,
   LogOutIcon,
   MoonIcon,
@@ -33,6 +34,7 @@ import {
   UserIcon,
 } from "lucide-react"
 import { useI18n } from "@/contexts/i18n-context"
+import { useOptionalOnboarding } from "@/contexts/onboarding-context"
 import { useTheme } from "@/contexts/theme-context"
 import { cn } from "@/lib/utils"
 
@@ -57,6 +59,7 @@ export function NavUser({
   const { isMobile } = useSidebar()
   const { logout } = useAuth()
   const { t, locale, setLocale } = useI18n()
+  const onboarding = useOptionalOnboarding()
   const { theme, setTheme } = useTheme()
   const initials = getUserInitials(user.name, user.email)
   return (
@@ -112,6 +115,12 @@ export function NavUser({
                 <BellIcon />
                 <span>{t("inbox.notifications")}</span>
               </DropdownMenuItem>
+              {onboarding && (
+                <DropdownMenuItem onClick={onboarding.openGuide}>
+                  <HelpCircleIcon />
+                  <span>{t("nav.guide")}</span>
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <div

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,17 +13,69 @@ import {
 import { Input } from "@/components/ui/input";
 import { FcGoogle } from "react-icons/fc";
 import { useAuth } from "@/contexts/auth-context";
+import {
+  consumeGoogleOAuthCallback,
+  startGoogleOAuth,
+} from "@/lib/google-oauth";
 import { Loader2Icon } from "lucide-react";
 
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handledOAuthRef = useRef(false);
+
+  useEffect(() => {
+    if (handledOAuthRef.current) return;
+    const result = consumeGoogleOAuthCallback("login");
+    if (!result) return;
+    handledOAuthRef.current = true;
+
+    void Promise.resolve().then(async () => {
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+
+      setIsGoogleLoading(true);
+      setError(null);
+      try {
+        await loginWithGoogle(result.code, result.redirectUri, result.redirectTo);
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error ? err.message : "Đăng nhập Google thất bại"
+        );
+      } finally {
+        setIsGoogleLoading(false);
+      }
+    });
+  }, [loginWithGoogle]);
+
+  const isBusy = isLoading || isGoogleLoading;
+
+  const handleGoogleLogin = () => {
+    setError(null);
+    try {
+      const params =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const redirectTo = params?.get("redirect") || undefined;
+      setIsGoogleLoading(true);
+      startGoogleOAuth("login", redirectTo);
+    } catch (err: unknown) {
+      setIsGoogleLoading(false);
+      setError(
+        err instanceof Error ? err.message : "Không thể khởi tạo đăng nhập Google"
+      );
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -73,7 +125,7 @@ export function LoginForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            disabled={isLoading}
+            disabled={isBusy}
           />
         </Field>
         <Field>
@@ -93,20 +145,30 @@ export function LoginForm({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            disabled={isLoading}
+            disabled={isBusy}
           />
         </Field>
         <Field>
-          <Button type="submit" disabled={isLoading} className="w-full">
+          <Button type="submit" disabled={isBusy} className="w-full">
             {isLoading && <Loader2Icon className="mr-2 size-4 animate-spin" />}
             {isLoading ? "Signing in..." : "Login"}
           </Button>
         </Field>
         <FieldSeparator>Or continue with</FieldSeparator>
         <Field>
-          <Button variant="outline" type="button" className="w-full" disabled={isLoading}>
-            <FcGoogle className="size-4" />
-            Login with Google
+          <Button
+            variant="outline"
+            type="button"
+            className="w-full"
+            disabled={isBusy}
+            onClick={handleGoogleLogin}
+          >
+            {isGoogleLoading ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <FcGoogle className="size-4" />
+            )}
+            {isGoogleLoading ? "Signing in with Google..." : "Login with Google"}
           </Button>
           <FieldDescription className="text-center">
             Don&apos;t have an account?{" "}

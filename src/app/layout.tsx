@@ -8,6 +8,8 @@ import { AuthProvider } from "@/contexts/auth-context";
 import { WorkspaceProvider } from "@/contexts/workspace-context";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { I18nProvider } from "@/contexts/i18n-context";
+import { OnboardingProvider } from "@/contexts/onboarding-context";
+import { OnboardingGuideDialog } from "@/components/onboarding-guide-dialog";
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -61,7 +63,10 @@ export default function RootLayout({
           <I18nProvider>
             <AuthProvider>
               <WorkspaceProvider>
-                <TooltipProvider>{children}</TooltipProvider>
+                <OnboardingProvider>
+                  <TooltipProvider>{children}</TooltipProvider>
+                  <OnboardingGuideDialog />
+                </OnboardingProvider>
               </WorkspaceProvider>
             </AuthProvider>
           </I18nProvider>

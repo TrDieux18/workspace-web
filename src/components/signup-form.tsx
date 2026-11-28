@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,19 +13,66 @@ import {
 import { Input } from "@/components/ui/input";
 import { FcGoogle } from "react-icons/fc";
 import { useAuth } from "@/contexts/auth-context";
+import {
+  consumeGoogleOAuthCallback,
+  startGoogleOAuth,
+} from "@/lib/google-oauth";
 import { Loader2Icon } from "lucide-react";
 
 export function SignupForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handledOAuthRef = useRef(false);
+
+  useEffect(() => {
+    if (handledOAuthRef.current) return;
+    const result = consumeGoogleOAuthCallback("signup");
+    if (!result) return;
+    handledOAuthRef.current = true;
+
+    void Promise.resolve().then(async () => {
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+
+      setIsGoogleLoading(true);
+      setError(null);
+      try {
+        await loginWithGoogle(result.code, result.redirectUri, result.redirectTo);
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error ? err.message : "Đăng nhập Google thất bại"
+        );
+      } finally {
+        setIsGoogleLoading(false);
+      }
+    });
+  }, [loginWithGoogle]);
+
+  const isBusy = isLoading || isGoogleLoading;
+
+  const handleGoogleSignup = () => {
+    setError(null);
+    try {
+      setIsGoogleLoading(true);
+      startGoogleOAuth("signup");
+    } catch (err: unknown) {
+      setIsGoogleLoading(false);
+      setError(
+        err instanceof Error ? err.message : "Không thể khởi tạo đăng nhập Google"
+      );
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -81,7 +128,7 @@ export function SignupForm({
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            disabled={isLoading}
+            disabled={isBusy}
             className="bg-background"
           />
         </Field>
@@ -94,7 +141,7 @@ export function SignupForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            disabled={isLoading}
+            disabled={isBusy}
             className="bg-background"
           />
           <FieldDescription>
@@ -111,7 +158,7 @@ export function SignupForm({
             placeholder="*********"
             onChange={(e) => setPassword(e.target.value)}
             required
-            disabled={isLoading}
+            disabled={isBusy}
             className="bg-background"
           />
           <FieldDescription>
@@ -126,22 +173,32 @@ export function SignupForm({
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
-            disabled={isLoading}
+            disabled={isBusy}
             className="bg-background"
           />
           <FieldDescription>Please confirm your password.</FieldDescription>
         </Field>
         <Field>
-          <Button type="submit" disabled={isLoading} className="w-full">
+          <Button type="submit" disabled={isBusy} className="w-full">
             {isLoading && <Loader2Icon className="mr-2 size-4 animate-spin" />}
             {isLoading ? "Creating account..." : "Create Account"}
           </Button>
         </Field>
         <FieldSeparator>Or continue with</FieldSeparator>
         <Field>
-          <Button variant="outline" type="button" className="w-full" disabled={isLoading}>
-            <FcGoogle className="size-4" />
-            Sign up with Google
+          <Button
+            variant="outline"
+            type="button"
+            className="w-full"
+            disabled={isBusy}
+            onClick={handleGoogleSignup}
+          >
+            {isGoogleLoading ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <FcGoogle className="size-4" />
+            )}
+            {isGoogleLoading ? "Signing up with Google..." : "Sign up with Google"}
           </Button>
           <FieldDescription className="px-6 text-center">
             Already have an account?{" "}

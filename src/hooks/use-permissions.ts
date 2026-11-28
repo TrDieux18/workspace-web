@@ -31,11 +31,10 @@ export function canManageUser(
   }
 
   if (actorRole === "CNBM") {
-    if (targetRole === "SUPERADMIN") return false;
-    if (isManagingSelf && (action === "delete" || action === "toggle-status")) {
-      return false;
+    if (isManagingSelf) {
+      return action === "view" || action === "edit";
     }
-    return true;
+    return targetRole === "TM" || targetRole === "GV";
   }
 
   return false;
@@ -61,8 +60,8 @@ export function getEditableRoles(
   if (actorRole === "SUPERADMIN") {
     return ["SUPERADMIN", "CNBM", "TM", "GV"];
   }
-  if (actorRole === "CNBM" && targetRole !== "SUPERADMIN") {
-    return ["CNBM", "TM", "GV"];
+  if (actorRole === "CNBM" && (targetRole === "TM" || targetRole === "GV")) {
+    return ["TM", "GV"];
   }
   return [];
 }
@@ -75,6 +74,8 @@ export function usePermissions() {
     const userRole = (user?.role as UserRole | undefined) ?? undefined;
     const isSuperAdmin = userRole === "SUPERADMIN";
     const isAdmin = userRole === "SUPERADMIN" || userRole === "CNBM";
+    const canSendReminders =
+      userRole === "SUPERADMIN" || userRole === "CNBM" || userRole === "TM";
 
     let workspaceRole: WorkspaceRole | undefined;
     if (user && currentWorkspace) {
@@ -97,6 +98,8 @@ export function usePermissions() {
       isAdmin,
       canManageUsers: isAdmin,
       canCreateUsers: isAdmin,
+      canSendReminders,
+      canManageStages: isWorkspaceAdmin,
       canManageUser: (
         targetRole: string | undefined,
         targetId?: string,

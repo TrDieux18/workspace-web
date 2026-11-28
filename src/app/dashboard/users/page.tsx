@@ -26,6 +26,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import Link from "next/link";
+import { useAuth } from "@/contexts/auth-context";
 import { useI18n } from "@/contexts/i18n-context";
 import { usePermissions, type UserRole } from "@/hooks/use-permissions";
 import { apiClient } from "@/lib/api-client";
@@ -36,6 +38,7 @@ import {
   PlusIcon,
   PowerIcon,
   SearchIcon,
+  ShieldAlertIcon,
   Trash2Icon,
   UploadIcon,
   UsersIcon,
@@ -90,8 +93,9 @@ function getInitials(name: string, email: string): string {
 
 export default function UsersPage() {
   const { t } = useI18n();
+  const { isLoading: isAuthLoading } = useAuth();
   const {
-    userRole,
+    isAdmin,
     canCreateUsers,
     canManageUser,
     getCreatableRoles,
@@ -139,7 +143,17 @@ export default function UsersPage() {
   }, [page, search, roleFilter, statusFilter]);
 
   useEffect(() => {
+    if (isAuthLoading) return;
     let active = true;
+    if (!isAdmin) {
+      void Promise.resolve().then(() => {
+        if (active) setIsLoading(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     loadUsers()
       .then((res) => {
         if (!active) return;
@@ -155,7 +169,7 @@ export default function UsersPage() {
     return () => {
       active = false;
     };
-  }, [loadUsers, reloadTick]);
+  }, [isAuthLoading, isAdmin, loadUsers, reloadTick]);
 
   const triggerReload = () => {
     setIsLoading(true);
@@ -277,8 +291,7 @@ export default function UsersPage() {
     }
   };
 
-  const canExport =
-    userRole === "SUPERADMIN" || userRole === "CNBM" || userRole === "TM";
+  const canExport = isAdmin;
   const creatableRoles = getCreatableRoles();
   const editableRolesForTarget = editingUser
     ? getEditableRoles(editingUser.role, editingUser.id)
@@ -291,38 +304,57 @@ export default function UsersPage() {
         <DashboardHeader
           breadcrumbs={[{ label: t("nav.users") }]}
           actions={
-            <div className="flex items-center gap-2">
-              {canExport && (
-                <Button size="sm" variant="outline" onClick={handleExport}>
-                  <DownloadIcon className="size-4" />
-                  <span className="hidden sm:inline">Export Excel</span>
-                </Button>
-              )}
-              {canCreateUsers && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setImportFile(null);
-                      setImportResult(null);
-                      setImportError(null);
-                      setImportOpen(true);
-                    }}
-                  >
-                    <UploadIcon className="size-4" />
-                    <span className="hidden sm:inline">Import</span>
+            isAdmin ? (
+              <div className="flex items-center gap-2">
+                {canExport && (
+                  <Button size="sm" variant="outline" onClick={handleExport}>
+                    <DownloadIcon className="size-4" />
+                    <span className="hidden sm:inline">Export Excel</span>
                   </Button>
-                  <Button size="sm" onClick={openCreateDialog}>
-                    <PlusIcon className="size-4" />
-                    <span>Thêm mới</span>
-                  </Button>
-                </>
-              )}
-            </div>
+                )}
+                {canCreateUsers && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setImportFile(null);
+                        setImportResult(null);
+                        setImportError(null);
+                        setImportOpen(true);
+                      }}
+                    >
+                      <UploadIcon className="size-4" />
+                      <span className="hidden sm:inline">Import</span>
+                    </Button>
+                    <Button size="sm" onClick={openCreateDialog}>
+                      <PlusIcon className="size-4" />
+                      <span>Thêm mới</span>
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : null
           }
         />
 
+        {!isAuthLoading && !isAdmin ? (
+          <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-4xl mx-auto w-full">
+            <div className="rounded-2xl border bg-card p-10 text-center space-y-3">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                <ShieldAlertIcon className="size-6" />
+              </div>
+              <h2 className="text-lg font-bold">Không có quyền truy cập</h2>
+              <p className="text-sm text-muted-foreground">
+                Chỉ tài khoản SUPERADMIN hoặc CNBM mới được phép quản lý danh sách người dùng.
+              </p>
+              <Button variant="outline" size="sm" render={<Link href="/dashboard" />}>
+                Quay lại Trang chủ
+              </Button>
+            </div>
+          </div>
+        ) : (
+        <>
         <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-6xl mx-auto w-full">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -675,6 +707,8 @@ export default function UsersPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </>
+        )}
       </SidebarInset>
     </SidebarProvider>
   );

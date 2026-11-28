@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api-client";
 import { useI18n } from "@/contexts/i18n-context";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   InboxIcon,
   CheckCheckIcon,
@@ -43,6 +44,7 @@ interface NotificationItem {
 export default function InboxPage() {
   const { currentWorkspace } = useWorkspace();
   const { t, locale } = useI18n();
+  const { canSendReminders } = usePermissions();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -186,7 +188,7 @@ export default function InboxPage() {
           ]}
           actions={
             <div className="flex items-center gap-2">
-              {members.length > 0 && (
+              {canSendReminders && members.length > 0 && (
                 <Button
                   size="sm"
                   onClick={() => {
