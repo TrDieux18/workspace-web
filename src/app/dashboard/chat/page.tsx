@@ -1,25 +1,44 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
 import { useFeedback } from "@/contexts/feedback-context";
 import { useI18n } from "@/contexts/i18n-context";
 import {
   useRealtime,
+  type ChatImageAttachment,
+  type ChatTaskReference,
   type WorkspaceChatMessage,
 } from "@/contexts/realtime-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { apiClient } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
 import {
+  detectComposerTrigger,
+  normalizeSearchText,
+  replaceComposerTrigger,
+} from "@/lib/chat-composer";
+import { cn } from "@/lib/utils";
+import type { Activity } from "@/types/activity";
+import {
+  ArrowRightIcon,
+  CheckSquareIcon,
+  ClipboardListIcon,
+  ImagePlusIcon,
   Loader2Icon,
   MessageSquareIcon,
   SendIcon,
   Trash2Icon,
   UsersIcon,
+  XIcon,
 } from "lucide-react";
 
 interface MessagesResponse {
@@ -27,6 +46,26 @@ interface MessagesResponse {
   nextCursor: string | null;
   hasMore: boolean;
 }
+
+interface UploadFileResponse {
+  url: string;
+  file?: {
+    originalName?: string;
+    mimeType?: string;
+    size?: number;
+  };
+}
+
+const MAX_IMAGES_PER_MESSAGE = 5;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_TASKS_PER_MESSAGE = 10;
+
+const PRIORITY_DOT_COLOR: Record<string, string> = {
+  urgent: "bg-red-500",
+  high: "bg-amber-500",
+  medium: "bg-blue-500",
+  low: "bg-slate-400",
+};
 
 function renderContentWithMentions(content: string) {
   const parts = content.split(/(@[a-zA-Z0-9._-]{2,64})/g);
@@ -59,6 +98,7 @@ function WorkspaceChatContent() {
     emitTyping,
     subscribeChat,
     subscribeTyping,
+    subscribeActivity,
   } = useRealtime();
 
   const searchParams = useSearchParams();
@@ -71,17 +111,37 @@ function WorkspaceChatContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isSending, setIsSending] = useState(false);
+
   const [draft, setDraft] = useState("");
+  const [cursorPos, setCursorPos] = useState(0);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
+  const [dismissedTriggerKey, setDismissedTriggerKey] = useState<string | null>(
+    null
+  );
+
+  const [pendingImages, setPendingImages] = useState<ChatImageAttachment[]>([]);
+  const [isUploadingImages, setIsUploadingImages] = useState(false);
+  const [selectedTasks, setSelectedTasks] = useState<ChatTaskReference[]>([]);
+  const [workspaceTasks, setWorkspaceTasks] = useState<Activity[]>([]);
+  const [previewImage, setPreviewImage] = useState<ChatImageAttachment | null>(
+    null
+  );
+
   const [typingUserIds, setTypingUserIds] = useState<string[]>([]);
   const [showMembersDrawer, setShowMembersDrawer] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingEmitRef = useRef(0);
 
   const members = useMemo(
-    () => (currentWorkspace?.members || []).filter((m) => m.status === "active" && m.user),
+    () =>
+      (currentWorkspace?.members || []).filter(
+        (m) => m.status === "active" && m.user
+      ),
     [currentWorkspace?.members]
   );
 
@@ -102,6 +162,18 @@ function WorkspaceChatContent() {
     });
   }, []);
 
+  const loadWorkspaceTasks = useCallback(async (wsId: string) => {
+    try {
+      const data = await apiClient.get<Activity[]>("/activities", {
+        workspaceId: wsId,
+        includeSubTasks: true,
+      });
+      setWorkspaceTasks(Array.isArray(data) ? data : []);
+    } catch {
+      // Ignored: slash command still degrades gracefully if empty
+    }
+  }, []);
+
   useEffect(() => {
     if (!workspaceId) return;
     let cancelled = false;
@@ -109,10 +181,13 @@ function WorkspaceChatContent() {
       setIsLoading(true);
       clearUnreadChat();
       try {
-        const res = await apiClient.get<MessagesResponse>(
-          `/workspaces/${workspaceId}/chat/messages`,
-          { limit: 50 }
-        );
+        const [res] = await Promise.all([
+          apiClient.get<MessagesResponse>(
+            `/workspaces/${workspaceId}/chat/messages`,
+            { limit: 50 }
+          ),
+          loadWorkspaceTasks(workspaceId),
+        ]);
         if (!cancelled) {
           setMessages(res?.items || []);
           setNextCursor(res?.nextCursor || null);
@@ -131,7 +206,10 @@ function WorkspaceChatContent() {
           toast.error(
             err instanceof Error
               ? err.message
-              : tr("Không thể tải lịch sử trò chuyện.", "Failed to load chat history.")
+              : tr(
+                  "Không thể tải lịch sử trò chuyện.",
+                  "Failed to load chat history."
+                )
           );
         }
       } finally {
@@ -142,7 +220,30 @@ function WorkspaceChatContent() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, clearUnreadChat, highlightMessageId, scrollToBottom, toast, tr]);
+  }, [
+    workspaceId,
+    clearUnreadChat,
+    highlightMessageId,
+    scrollToBottom,
+    loadWorkspaceTasks,
+    toast,
+    tr,
+  ]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    return subscribeActivity((evt) => {
+      if (
+        evt.workspaceId === workspaceId &&
+        (evt.action === "created" ||
+          evt.action === "updated" ||
+          evt.action === "moved" ||
+          evt.action === "deleted")
+      ) {
+        void loadWorkspaceTasks(workspaceId);
+      }
+    });
+  }, [workspaceId, subscribeActivity, loadWorkspaceTasks]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -213,16 +314,33 @@ function WorkspaceChatContent() {
       setNextCursor(res?.nextCursor || null);
       setHasMore(Boolean(res?.hasMore));
     } catch {
-      toast.error(tr("Không thể tải tin nhắn cũ hơn.", "Could not load older messages."));
+      toast.error(
+        tr("Không thể tải tin nhắn cũ hơn.", "Could not load older messages.")
+      );
     } finally {
       setIsLoadingOlder(false);
     }
   };
 
+  const onlineSet = useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
+
+  const activeTrigger = useMemo(
+    () => detectComposerTrigger(draft, cursorPos),
+    [draft, cursorPos]
+  );
+
+  const triggerKey = activeTrigger
+    ? `${activeTrigger.kind}:${activeTrigger.startIndex}`
+    : null;
+  const isTriggerDismissed = Boolean(
+    triggerKey && dismissedTriggerKey === triggerKey
+  );
+
   const mentionCandidates = useMemo(() => {
-    const match = draft.match(/(?:^|\s)@([a-zA-Z0-9._-]*)$/);
-    if (!match) return [];
-    const query = match[1].toLowerCase();
+    if (!activeTrigger || activeTrigger.kind !== "@" || isTriggerDismissed) {
+      return [];
+    }
+    const query = normalizeSearchText(activeTrigger.query);
     return members
       .filter((member) => member.user && member.user.id !== user?.id)
       .map((member) => {
@@ -233,25 +351,204 @@ function WorkspaceChatContent() {
           name: u.name || u.email,
           email: u.email,
           handle,
+          isOnline: onlineSet.has(u.id),
         };
       })
-      .filter(
-        (c) =>
-          c.handle &&
-          (!query ||
-            c.handle.toLowerCase().includes(query) ||
-            c.name.toLowerCase().includes(query) ||
-            c.email.toLowerCase().includes(query))
-      )
-      .slice(0, 6);
-  }, [draft, members, user?.id]);
+      .filter((c) => {
+        if (!c.handle) return false;
+        if (!query) return true;
+        return (
+          normalizeSearchText(c.handle).includes(query) ||
+          normalizeSearchText(c.name).includes(query) ||
+          normalizeSearchText(c.email).includes(query)
+        );
+      })
+      .slice(0, 8);
+  }, [activeTrigger, isTriggerDismissed, members, user?.id, onlineSet]);
+
+  const taskCandidates = useMemo(() => {
+    if (!activeTrigger || activeTrigger.kind !== "/" || isTriggerDismissed) {
+      return [];
+    }
+    const query = normalizeSearchText(activeTrigger.query);
+    return workspaceTasks
+      .filter((task) => {
+        if (!query) return true;
+        return (
+          normalizeSearchText(task.name).includes(query) ||
+          normalizeSearchText(task.stage?.title || "").includes(query)
+        );
+      })
+      .slice(0, 8);
+  }, [activeTrigger, isTriggerDismissed, workspaceTasks]);
+
+  const activeSuggestionsCount =
+    activeTrigger?.kind === "@"
+      ? mentionCandidates.length
+      : activeTrigger?.kind === "/"
+        ? taskCandidates.length
+        : 0;
+
+  const safeSuggestionIndex =
+    activeSuggestionsCount > 0
+      ? Math.min(activeSuggestionIndex, activeSuggestionsCount - 1)
+      : 0;
 
   const applyMention = (handle: string) => {
-    setDraft((prev) => prev.replace(/(^|\s)@[a-zA-Z0-9._-]*$/, `$1@${handle} `));
+    if (!activeTrigger || activeTrigger.kind !== "@") return;
+    const { nextText, nextCursor } = replaceComposerTrigger(
+      draft,
+      activeTrigger,
+      `@${handle} `
+    );
+    setDraft(nextText);
+    setCursorPos(nextCursor);
+    setActiveSuggestionIndex(0);
+    setDismissedTriggerKey(null);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
   };
 
-  const handleDraftChange = (val: string) => {
+  const applyTaskSuggestion = (task: Activity) => {
+    if (!activeTrigger || activeTrigger.kind !== "/") return;
+    const { nextText, nextCursor } = replaceComposerTrigger(
+      draft,
+      activeTrigger,
+      `/${task.name} `
+    );
+    setDraft(nextText);
+    setCursorPos(nextCursor);
+    setActiveSuggestionIndex(0);
+    setDismissedTriggerKey(null);
+    setSelectedTasks((prev) => {
+      if (prev.some((item) => item.id === task.id)) return prev;
+      if (prev.length >= MAX_TASKS_PER_MESSAGE) return prev;
+      return [
+        ...prev,
+        {
+          id: task.id,
+          name: task.name,
+          priority: task.priority ?? null,
+          status: task.status,
+          stageTitle: task.stage?.title ?? null,
+          stageColor: task.stage?.color ?? null,
+        },
+      ];
+    });
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
+
+  const uploadImageFiles = async (files: File[]) => {
+    if (!workspaceId || files.length === 0) return;
+
+    const remainingSlots = MAX_IMAGES_PER_MESSAGE - pendingImages.length;
+    if (remainingSlots <= 0) {
+      toast.error(
+        tr(
+          `Mỗi tin nhắn chỉ đính kèm tối đa ${MAX_IMAGES_PER_MESSAGE} ảnh.`,
+          `Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`
+        )
+      );
+      return;
+    }
+
+    const candidates = files.slice(0, remainingSlots);
+    const validFiles: File[] = [];
+    for (const file of candidates) {
+      if (!file.type.startsWith("image/")) {
+        toast.error(
+          tr(
+            `"${file.name}" không phải tệp hình ảnh hợp lệ.`,
+            `"${file.name}" is not a valid image file.`
+          )
+        );
+        continue;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        toast.error(
+          tr(
+            `Ảnh "${file.name}" vượt quá giới hạn 10 MB.`,
+            `Image "${file.name}" exceeds 10 MB limit.`
+          )
+        );
+        continue;
+      }
+      validFiles.push(file);
+    }
+    if (validFiles.length === 0) return;
+
+    setIsUploadingImages(true);
+    try {
+      const uploadedList = await Promise.all(
+        validFiles.map(async (file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("workspaceId", workspaceId);
+          formData.append("folder", "chat");
+          const res = await apiClient.upload<UploadFileResponse>(
+            "/upload/file",
+            formData
+          );
+          return {
+            url: res.url,
+            name: res.file?.originalName || file.name,
+            mimeType: res.file?.mimeType || file.type,
+            size: res.file?.size ?? file.size,
+          } satisfies ChatImageAttachment;
+        })
+      );
+
+      setPendingImages((prev) =>
+        [...prev, ...uploadedList].slice(0, MAX_IMAGES_PER_MESSAGE)
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tải ảnh lên.", "Could not upload image.")
+      );
+    } finally {
+      setIsUploadingImages(false);
+    }
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = "";
+    if (picked.length > 0) {
+      void uploadImageFiles(picked);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const clipboardFiles = Array.from(e.clipboardData?.files || []).filter(
+      (f) => f.type.startsWith("image/")
+    );
+    if (clipboardFiles.length > 0) {
+      e.preventDefault();
+      void uploadImageFiles(clipboardFiles);
+    }
+  };
+
+  const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.target.value;
+    const nextCursor = e.target.selectionStart ?? val.length;
     setDraft(val);
+    setCursorPos(nextCursor);
+    setActiveSuggestionIndex(0);
+    setDismissedTriggerKey(null);
+
     if (!workspaceId) return;
     const now = Date.now();
     if (now - lastTypingEmitRef.current > 1500 && val.trim()) {
@@ -264,21 +561,42 @@ function WorkspaceChatContent() {
     }, 2000);
   };
 
+  const canSubmit =
+    Boolean(workspaceId) &&
+    !isSending &&
+    !isUploadingImages &&
+    (Boolean(draft.trim()) || pendingImages.length > 0 || selectedTasks.length > 0);
+
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!workspaceId || !draft.trim() || isSending) return;
+    if (!canSubmit || !workspaceId) return;
+
     const content = draft.trim();
+    const attachmentsSnapshot = [...pendingImages];
+    const tasksSnapshot = [...selectedTasks];
+
     setIsSending(true);
     setDraft("");
+    setCursorPos(0);
+    setPendingImages([]);
+    setSelectedTasks([]);
+    setDismissedTriggerKey(null);
     emitTyping(workspaceId, false);
+
     try {
-      const created = await sendChatMessage(workspaceId, content);
+      const created = await sendChatMessage(workspaceId, {
+        content,
+        attachments: attachmentsSnapshot,
+        taskIds: tasksSnapshot.map((item) => item.id),
+      });
       setMessages((prev) =>
         prev.some((m) => m.id === created.id) ? prev : [...prev, created]
       );
       scrollToBottom();
     } catch (err) {
       setDraft(content);
+      setPendingImages(attachmentsSnapshot);
+      setSelectedTasks(tasksSnapshot);
       toast.error(
         err instanceof Error
           ? err.message
@@ -286,6 +604,44 @@ function WorkspaceChatContent() {
       );
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (activeSuggestionsCount > 0 && activeTrigger) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveSuggestionIndex((prev) => (prev + 1) % activeSuggestionsCount);
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveSuggestionIndex(
+          (prev) => (prev - 1 + activeSuggestionsCount) % activeSuggestionsCount
+        );
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        if (activeTrigger.kind === "@") {
+          const picked = mentionCandidates[safeSuggestionIndex];
+          if (picked) applyMention(picked.handle);
+        } else {
+          const picked = taskCandidates[safeSuggestionIndex];
+          if (picked) applyTaskSuggestion(picked);
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setDismissedTriggerKey(triggerKey);
+        return;
+      }
+    }
+
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
     }
   };
 
@@ -314,14 +670,15 @@ function WorkspaceChatContent() {
     }
   };
 
-  const onlineSet = useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
   const onlineMembers = members.filter((m) => onlineSet.has(m.userId));
   const offlineMembers = members.filter((m) => !onlineSet.has(m.userId));
 
   const typingNames = typingUserIds
     .map((id) => {
       const m = members.find((item) => item.userId === id);
-      return m?.user?.name || m?.user?.email?.split("@")[0] || tr("Ai đó", "Someone");
+      return (
+        m?.user?.name || m?.user?.email?.split("@")[0] || tr("Ai đó", "Someone")
+      );
     })
     .slice(0, 3);
 
@@ -425,10 +782,10 @@ function WorkspaceChatContent() {
                   {tr("Kênh thảo luận chung", "General Chat")} —{" "}
                   {currentWorkspace?.name || "Workspace"}
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground truncate">
                   {tr(
-                    "Gõ @ để nhắc đến thành viên trong workspace",
-                    "Type @ to mention any workspace member"
+                    "Gõ @ để nhắc thành viên, / để tìm & gắn task, hoặc dán/chọn ảnh để gửi",
+                    "Type @ to mention members, / to attach tasks, or paste/upload images"
                   )}
                 </p>
               </div>
@@ -448,7 +805,9 @@ function WorkspaceChatContent() {
                     isLive ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
                   )}
                 />
-                {isLive ? "WebSocket Live" : tr("Đang kết nối lại...", "Reconnecting...")}
+                {isLive
+                  ? "WebSocket Live"
+                  : tr("Đang kết nối lại...", "Reconnecting...")}
               </span>
             </div>
           </div>
@@ -468,7 +827,9 @@ function WorkspaceChatContent() {
                   disabled={isLoadingOlder}
                   className="text-xs h-7"
                 >
-                  {isLoadingOlder && <Loader2Icon className="size-3 animate-spin mr-1.5" />}
+                  {isLoadingOlder && (
+                    <Loader2Icon className="size-3 animate-spin mr-1.5" />
+                  )}
                   {tr("Tải tin nhắn cũ hơn", "Load older messages")}
                 </Button>
               </div>
@@ -497,6 +858,8 @@ function WorkspaceChatContent() {
                 const displayName = msg.user?.name || msg.user?.email || "User";
                 const canDelete = isMine || canModerate;
                 const isHighlighted = highlightMessageId === msg.id;
+                const images = msg.metadata?.images || [];
+                const taskRefs = msg.metadata?.taskRefs || [];
 
                 return (
                   <div
@@ -512,7 +875,7 @@ function WorkspaceChatContent() {
                     </span>
                     <div
                       className={cn(
-                        "max-w-[78%] sm:max-w-[68%] space-y-1",
+                        "max-w-[80%] sm:max-w-[68%] space-y-1.5",
                         isMine ? "items-end text-right" : "items-start text-left"
                       )}
                     >
@@ -532,16 +895,88 @@ function WorkspaceChatContent() {
                           )}
                         </span>
                       </div>
+
                       <div
                         className={cn(
-                          "relative rounded-2xl px-3.5 py-2 text-xs leading-relaxed whitespace-pre-wrap break-words shadow-2xs border",
+                          "relative rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-2xs border space-y-2 text-left",
                           isMine
                             ? "bg-purple-600/10 border-purple-500/20 text-foreground"
                             : "bg-card border-border text-foreground",
                           isHighlighted && "ring-2 ring-purple-500"
                         )}
                       >
-                        {renderContentWithMentions(msg.content)}
+                        {msg.content && (
+                          <p className="whitespace-pre-wrap break-words">
+                            {renderContentWithMentions(msg.content)}
+                          </p>
+                        )}
+
+                        {images.length > 0 && (
+                          <div
+                            className={cn(
+                              "grid gap-1.5",
+                              images.length === 1 ? "grid-cols-1" : "grid-cols-2"
+                            )}
+                          >
+                            {images.map((img, idx) => (
+                              <button
+                                key={`${img.url}-${idx}`}
+                                type="button"
+                                onClick={() => setPreviewImage(img)}
+                                className="group/img relative overflow-hidden rounded-xl border bg-muted/30 cursor-zoom-in block"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={img.url}
+                                  alt={img.name || tr("Ảnh đính kèm", "Attachment")}
+                                  loading="lazy"
+                                  className={cn(
+                                    "w-full object-cover transition-transform duration-200 group-hover/img:scale-[1.02]",
+                                    images.length === 1
+                                      ? "max-h-72 max-w-sm"
+                                      : "h-36"
+                                  )}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {taskRefs.length > 0 && (
+                          <div className="space-y-1.5 pt-0.5">
+                            {taskRefs.map((taskRef) => (
+                              <Link
+                                key={taskRef.id}
+                                href={`/dashboard?taskId=${encodeURIComponent(
+                                  taskRef.id
+                                )}&tab=details`}
+                                className="flex items-center justify-between gap-2 rounded-xl border bg-background/85 px-2.5 py-2 hover:border-purple-500/50 hover:bg-purple-500/5 transition-colors"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <CheckSquareIcon className="size-3.5 text-purple-600 shrink-0" />
+                                  <span
+                                    className={cn(
+                                      "size-2 rounded-full shrink-0",
+                                      PRIORITY_DOT_COLOR[taskRef.priority || "medium"] ||
+                                        "bg-slate-400"
+                                    )}
+                                  />
+                                  <span className="font-medium text-foreground truncate">
+                                    {taskRef.name}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {taskRef.stageTitle && (
+                                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                      {taskRef.stageTitle}
+                                    </span>
+                                  )}
+                                  <ArrowRightIcon className="size-3 text-purple-600" />
+                                </div>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                     {canDelete && (
@@ -566,49 +1001,202 @@ function WorkspaceChatContent() {
             {typingNames.length > 0 && (
               <p className="text-[11px] text-muted-foreground italic px-1">
                 {typingNames.join(", ")}{" "}
-                {tr("đang nhập...", typingNames.length > 1 ? "are typing..." : "is typing...")}
+                {tr(
+                  "đang nhập...",
+                  typingNames.length > 1 ? "are typing..." : "is typing..."
+                )}
               </p>
             )}
 
-            {mentionCandidates.length > 0 && (
-              <div className="absolute bottom-full left-3 right-3 mb-1 rounded-xl border bg-popover p-1.5 shadow-lg z-20 max-h-44 overflow-y-auto">
-                {mentionCandidates.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => applyMention(c.handle)}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs hover:bg-muted cursor-pointer text-left"
-                  >
-                    <span className="font-medium truncate">{c.name}</span>
-                    <span className="text-[11px] text-purple-600 font-mono">
-                      @{c.handle}
-                    </span>
-                  </button>
-                ))}
+            {/* Autocomplete Popover for @member & /task */}
+            {activeTrigger && activeSuggestionsCount > 0 && (
+              <div className="absolute bottom-full left-3 right-3 mb-1.5 rounded-xl border bg-popover p-1.5 shadow-xl z-20 max-h-60 overflow-y-auto">
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {activeTrigger.kind === "@"
+                    ? tr("Nhắc đến thành viên (@)", "Mention member (@)")
+                    : tr(
+                        "Đề xuất công việc (/) — Enter để chọn",
+                        "Suggest task (/) — Enter to select"
+                      )}
+                </div>
+
+                {activeTrigger.kind === "@"
+                  ? mentionCandidates.map((c, idx) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => applyMention(c.handle)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs cursor-pointer text-left transition-colors",
+                          idx === safeSuggestionIndex
+                            ? "bg-purple-500/15 text-foreground"
+                            : "hover:bg-muted"
+                        )}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="relative flex size-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-[9px] font-bold text-white">
+                            {c.name.slice(0, 2).toUpperCase()}
+                            {c.isOnline && (
+                              <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-1 ring-background" />
+                            )}
+                          </span>
+                          <span className="font-medium truncate">{c.name}</span>
+                        </div>
+                        <span className="text-[11px] text-purple-600 font-mono shrink-0">
+                          @{c.handle}
+                        </span>
+                      </button>
+                    ))
+                  : taskCandidates.map((task, idx) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        onClick={() => applyTaskSuggestion(task)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs cursor-pointer text-left transition-colors",
+                          idx === safeSuggestionIndex
+                            ? "bg-purple-500/15 text-foreground"
+                            : "hover:bg-muted"
+                        )}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ClipboardListIcon className="size-3.5 text-purple-600 shrink-0" />
+                          <span
+                            className={cn(
+                              "size-2 rounded-full shrink-0",
+                              PRIORITY_DOT_COLOR[task.priority || "medium"] ||
+                                "bg-slate-400"
+                            )}
+                          />
+                          <span className="font-medium truncate">{task.name}</span>
+                        </div>
+                        {task.stage?.title && (
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shrink-0">
+                            {task.stage.title}
+                          </span>
+                        )}
+                      </button>
+                    ))}
               </div>
             )}
 
+            {/* Pending Attached Task Chips & Image Previews */}
+            {(pendingImages.length > 0 ||
+              selectedTasks.length > 0 ||
+              isUploadingImages) && (
+              <div className="flex flex-wrap items-center gap-2 px-1">
+                {selectedTasks.map((taskRef) => (
+                  <span
+                    key={taskRef.id}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-1 text-[11px] font-medium text-purple-700 dark:text-purple-300 max-w-xs"
+                  >
+                    <ClipboardListIcon className="size-3 shrink-0" />
+                    <span className="truncate">{taskRef.name}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedTasks((prev) =>
+                          prev.filter((item) => item.id !== taskRef.id)
+                        )
+                      }
+                      className="rounded hover:bg-purple-500/20 p-0.5 cursor-pointer"
+                      aria-label={tr("Bỏ gắn task", "Remove task")}
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  </span>
+                ))}
+
+                {pendingImages.map((img, idx) => (
+                  <div
+                    key={`${img.url}-${idx}`}
+                    className="relative size-14 rounded-lg border overflow-hidden bg-muted group/thumb"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={img.url}
+                      alt={img.name || "preview"}
+                      className="size-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingImages((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      className="absolute top-0.5 right-0.5 rounded-full bg-black/70 p-0.5 text-white hover:bg-black cursor-pointer"
+                      aria-label={tr("Xóa ảnh", "Remove image")}
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  </div>
+                ))}
+
+                {isUploadingImages && (
+                  <div className="flex size-14 items-center justify-center rounded-lg border border-dashed text-muted-foreground">
+                    <Loader2Icon className="size-4 animate-spin text-purple-600" />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleFileInputChange}
+              className="hidden"
+            />
+
             <form onSubmit={handleSend} className="flex items-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                disabled={
+                  !workspaceId ||
+                  isUploadingImages ||
+                  pendingImages.length >= MAX_IMAGES_PER_MESSAGE
+                }
+                onClick={() => fileInputRef.current?.click()}
+                title={tr(
+                  "Gửi ảnh (tối đa 5 ảnh)",
+                  "Upload images (max 5)"
+                )}
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:text-purple-600"
+              >
+                {isUploadingImages ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : (
+                  <ImagePlusIcon className="size-4" />
+                )}
+              </Button>
+
               <textarea
+                ref={textareaRef}
                 rows={1}
                 value={draft}
-                onChange={(e) => handleDraftChange(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void handleSend();
-                  }
-                }}
+                onChange={handleDraftChange}
+                onClick={(e) =>
+                  setCursorPos(e.currentTarget.selectionStart ?? draft.length)
+                }
+                onKeyUp={(e) =>
+                  setCursorPos(e.currentTarget.selectionStart ?? draft.length)
+                }
+                onPaste={handlePaste}
+                onKeyDown={handleKeyDown}
                 placeholder={tr(
-                  "Nhập tin nhắn... (Enter để gửi, Shift+Enter xuống dòng)",
-                  "Type a message... (Enter to send, Shift+Enter for newline)"
+                  "Nhập tin nhắn (@ người, / task, dán ảnh)... Enter để gửi",
+                  "Type a message (@ member, / task, paste image)... Enter to send"
                 )}
                 className="flex-1 resize-none rounded-xl border border-input bg-background px-3 py-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-purple-600 max-h-28"
               />
               <Button
                 type="submit"
                 size="sm"
-                disabled={!draft.trim() || isSending || !workspaceId}
+                disabled={!canSubmit}
                 className="h-9 px-3.5 bg-purple-600 hover:bg-purple-700 text-white gap-1.5 shrink-0"
               >
                 {isSending ? (
@@ -634,6 +1222,35 @@ function WorkspaceChatContent() {
           {memberListContent}
         </aside>
       </div>
+
+      {/* Image Lightbox Modal */}
+      <Dialog
+        open={Boolean(previewImage)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewImage(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-3xl p-2 bg-background/95">
+          <DialogTitle className="sr-only">
+            {previewImage?.name || tr("Xem ảnh đính kèm", "View image attachment")}
+          </DialogTitle>
+          {previewImage && (
+            <div className="flex flex-col items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewImage.url}
+                alt={previewImage.name || "attachment"}
+                className="max-h-[80vh] w-auto rounded-lg object-contain"
+              />
+              {previewImage.name && (
+                <p className="text-xs text-muted-foreground pb-1">
+                  {previewImage.name}
+                </p>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

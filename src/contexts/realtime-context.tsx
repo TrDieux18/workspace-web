@@ -39,11 +39,41 @@ export interface ChatUserSummary {
   avatar?: string | null;
 }
 
+export interface ChatImageAttachment {
+  url: string;
+  name?: string;
+  mimeType?: string;
+  size?: number;
+}
+
+export interface ChatTaskReference {
+  id: string;
+  name: string;
+  priority: string | null;
+  status: string;
+  stageTitle: string | null;
+  stageColor: string | null;
+}
+
+export interface WorkspaceChatMetadata {
+  images?: ChatImageAttachment[];
+  taskRefs?: ChatTaskReference[];
+}
+
+export type SendChatMessagePayload =
+  | string
+  | {
+      content?: string;
+      attachments?: ChatImageAttachment[];
+      taskIds?: string[];
+    };
+
 export interface WorkspaceChatMessage {
   id: string;
   workspaceId: string;
   userId: string;
   content: string;
+  metadata?: WorkspaceChatMetadata | null;
   createdAt: string;
   updatedAt: string;
   user: ChatUserSummary;
@@ -98,7 +128,7 @@ interface RealtimeContextType {
   navigateToNotification: (notification: NotificationRecord) => Promise<void>;
   sendChatMessage: (
     workspaceId: string,
-    content: string
+    payload: SendChatMessagePayload
   ) => Promise<WorkspaceChatMessage>;
   deleteChatMessage: (workspaceId: string, messageId: string) => Promise<void>;
   emitTyping: (workspaceId: string, isTyping: boolean) => void;
@@ -522,13 +552,26 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const sendChatMessage = useCallback(
-    async (targetWorkspaceId: string, content: string) => {
+    async (targetWorkspaceId: string, rawPayload: SendChatMessagePayload) => {
+      const normalized =
+        typeof rawPayload === "string"
+          ? { content: rawPayload }
+          : {
+              content: rawPayload.content ?? "",
+              ...(rawPayload.attachments?.length
+                ? { attachments: rawPayload.attachments }
+                : {}),
+              ...(rawPayload.taskIds?.length
+                ? { taskIds: rawPayload.taskIds }
+                : {}),
+            };
+
       const socket = socketRef.current;
       if (socket?.connected) {
         return new Promise<WorkspaceChatMessage>((resolve, reject) => {
           socket.emit(
             "chat:send",
-            { workspaceId: targetWorkspaceId, content },
+            { workspaceId: targetWorkspaceId, ...normalized },
             (ack?: {
               ok?: boolean;
               message?: WorkspaceChatMessage;
@@ -546,14 +589,14 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         }).catch(() =>
           apiClient.post<WorkspaceChatMessage>(
             `/workspaces/${targetWorkspaceId}/chat/messages`,
-            { content }
+            normalized
           )
         );
       }
 
       return apiClient.post<WorkspaceChatMessage>(
         `/workspaces/${targetWorkspaceId}/chat/messages`,
-        { content }
+        normalized
       );
     },
     []
