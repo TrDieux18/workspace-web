@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api-client";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
+import { useOptionalRealtime } from "@/contexts/realtime-context";
 import {
   UsersIcon,
   UserPlusIcon,
@@ -63,7 +65,11 @@ export default function MembersPage() {
     refreshWorkspaces,
     setCurrentWorkspace,
   } = useWorkspace();
-  const { t, tr } = useI18n();
+  const { t, tr, locale } = useI18n();
+  const { confirm, toast } = useFeedback();
+  const realtime = useOptionalRealtime();
+  const onlineSet = new Set(realtime?.onlineUserIds || []);
+  const lastSeenByUserId = realtime?.lastSeenByUserId || {};
 
   const [activeTab, setActiveTab] = useState<"members" | "invitations" | "requests">(
     "members"
@@ -185,15 +191,29 @@ export default function MembersPage() {
   };
 
   const handleRemoveMember = async (memberId: string) => {
-    if (!confirm("Bạn có chắc muốn xóa thành viên này khỏi workspace?")) return;
     if (!currentWorkspace?.id) return;
+    const ok = await confirm({
+      title: tr("Xóa thành viên", "Remove member"),
+      description: tr(
+        "Bạn có chắc muốn xóa thành viên này khỏi workspace?",
+        "Are you sure you want to remove this member from the workspace?"
+      ),
+      confirmLabel: t("members.remove"),
+      variant: "destructive",
+    });
+    if (!ok) return;
 
     setActionBusyId(memberId);
     try {
       await apiClient.delete(`/workspaces/${currentWorkspace.id}/members/${memberId}`);
       await loadCollaborationData();
+      toast.success(tr("Đã xóa thành viên khỏi workspace.", "Member removed."));
     } catch (err) {
-      console.error("Lỗi khi xóa thành viên:", err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa thành viên.", "Could not remove member.")
+      );
     } finally {
       setActionBusyId(null);
     }
@@ -211,8 +231,13 @@ export default function MembersPage() {
         { role: newRole }
       );
       await loadCollaborationData();
+      toast.success(tr("Đã cập nhật vai trò thành viên.", "Member role updated."));
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Không thể đổi vai trò");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể đổi vai trò.", "Could not update role.")
+      );
     } finally {
       setActionBusyId(null);
     }
@@ -220,13 +245,16 @@ export default function MembersPage() {
 
   const handleTransferOwnership = async (targetUserId: string, name: string) => {
     if (!currentWorkspace?.id) return;
-    if (
-      !confirm(
-        `Chuyển quyền sở hữu workspace "${currentWorkspace.name}" cho ${name}? Vai trò của bạn sẽ trở thành Admin.`
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: tr("Chuyển quyền sở hữu", "Transfer ownership"),
+      description: tr(
+        `Chuyển quyền sở hữu workspace "${currentWorkspace.name}" cho ${name}? Vai trò của bạn sẽ trở thành Admin.`,
+        `Transfer ownership of "${currentWorkspace.name}" to ${name}? Your role will become Admin.`
+      ),
+      confirmLabel: tr("Chuyển quyền", "Transfer"),
+      variant: "destructive",
+    });
+    if (!ok) return;
 
     setActionBusyId(targetUserId);
     try {
@@ -236,8 +264,13 @@ export default function MembersPage() {
       );
       await refreshWorkspaces();
       await loadCollaborationData();
+      toast.success(tr("Đã chuyển quyền sở hữu.", "Ownership transferred."));
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Không thể chuyển quyền sở hữu");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể chuyển quyền sở hữu.", "Could not transfer ownership.")
+      );
     } finally {
       setActionBusyId(null);
     }
@@ -245,9 +278,16 @@ export default function MembersPage() {
 
   const handleLeaveWorkspace = async () => {
     if (!currentWorkspace?.id) return;
-    if (!confirm(`Bạn có chắc muốn rời khỏi workspace "${currentWorkspace.name}"?`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: tr("Rời khỏi Workspace", "Leave Workspace"),
+      description: tr(
+        `Bạn có chắc muốn rời khỏi workspace "${currentWorkspace.name}"?`,
+        `Are you sure you want to leave "${currentWorkspace.name}"?`
+      ),
+      confirmLabel: tr("Rời workspace", "Leave workspace"),
+      variant: "destructive",
+    });
+    if (!ok) return;
 
     try {
       await apiClient.post(`/workspaces/${currentWorkspace.id}/leave`);
@@ -255,7 +295,11 @@ export default function MembersPage() {
       await refreshWorkspaces();
       router.push("/dashboard");
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Không thể rời khỏi workspace");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể rời khỏi workspace.", "Could not leave workspace.")
+      );
     }
   };
 
@@ -522,19 +566,46 @@ export default function MembersPage() {
                   filteredMembers.map((member) => {
                     const name = member.user?.name || member.user?.email || "User";
                     const memberIsOwner = member.role === "owner";
+                    const isOnline = onlineSet.has(member.userId);
+                    const lastSeenAt = lastSeenByUserId[member.userId];
                     return (
                       <div
                         key={member.id}
                         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 hover:bg-muted/30 transition-colors"
                       >
                         <div className="flex items-center gap-3.5 truncate">
-                          <div className="flex size-10 items-center justify-center rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-sm font-bold text-white shadow-xs shrink-0">
+                          <div className="relative flex size-10 items-center justify-center rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-sm font-bold text-white shadow-xs shrink-0">
                             {name.slice(0, 2).toUpperCase()}
+                            <span
+                              className={cn(
+                                "absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-card",
+                                isOnline ? "bg-emerald-500" : "bg-muted-foreground/40"
+                              )}
+                              title={
+                                isOnline
+                                  ? tr("Đang trực tuyến", "Online")
+                                  : lastSeenAt
+                                    ? `${tr("Hoạt động gần nhất", "Last seen")}: ${new Date(lastSeenAt).toLocaleString(locale === "vi" ? "vi-VN" : "en-US")}`
+                                    : tr("Ngoại tuyến", "Offline")
+                              }
+                            />
                           </div>
                           <div className="truncate">
-                            <h4 className="text-sm font-semibold text-foreground truncate">
-                              {name}
-                            </h4>
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-sm font-semibold text-foreground truncate">
+                                {name}
+                              </h4>
+                              <span
+                                className={cn(
+                                  "text-[10px] font-medium",
+                                  isOnline ? "text-emerald-600" : "text-muted-foreground"
+                                )}
+                              >
+                                {isOnline
+                                  ? tr("● Đang online", "● Online")
+                                  : tr("Ngoại tuyến", "Offline")}
+                              </span>
+                            </div>
                             <p className="text-xs text-muted-foreground truncate">
                               {member.user?.email}
                             </p>

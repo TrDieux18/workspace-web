@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -43,6 +44,7 @@ interface TenantItem {
 export default function TenantsPage() {
   const { isSuperAdmin } = usePermissions();
   const { t, tr } = useI18n();
+  const { confirm, toast } = useFeedback();
 
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [search, setSearch] = useState("");
@@ -146,12 +148,26 @@ export default function TenantsPage() {
   };
 
   const handleDelete = async (tenant: TenantItem) => {
-    if (!confirm(`Xóa mềm đơn vị "${tenant.name}" (${tenant.code})?`)) return;
+    const ok = await confirm({
+      title: tr("Xóa mềm đơn vị", "Soft-delete tenant"),
+      description: tr(
+        `Bạn có chắc muốn xóa mềm đơn vị "${tenant.name}" (${tenant.code})?`,
+        `Are you sure you want to soft-delete tenant "${tenant.name}" (${tenant.code})?`
+      ),
+      confirmLabel: t("common.delete"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/tenants/${tenant.id}`);
       await fetchTenants();
+      toast.success(tr("Đã xóa mềm đơn vị.", "Tenant deleted."));
     } catch (err) {
-      console.error(err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa đơn vị.", "Could not delete tenant.")
+      );
     }
   };
 

@@ -55,12 +55,16 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
+import { useOptionalRealtime } from "@/contexts/realtime-context";
 
 interface TaskDetailSheetProps {
   activityId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onTaskUpdated?: () => void;
+  initialTab?: DetailTab;
+  highlightCommentId?: string | null;
 }
 
 type DetailTab = "details" | "files" | "comments" | "feedback" | "people" | "activity";
@@ -70,9 +74,13 @@ export function TaskDetailSheet({
   open,
   onOpenChange,
   onTaskUpdated,
+  initialTab,
+  highlightCommentId,
 }: TaskDetailSheetProps) {
   const { currentWorkspace } = useWorkspace();
   const { t, tr, locale } = useI18n();
+  const { toast } = useFeedback();
+  const realtime = useOptionalRealtime();
 
   const [subTaskOverrideId, setSubTaskOverrideId] = useState<string | null>(null);
   const activeTaskId = subTaskOverrideId || activityId;
@@ -84,7 +92,7 @@ export function TaskDetailSheet({
   const [isLoading, setIsLoading] = useState(false);
 
   const [viewMode, setViewMode] = useState<"center" | "side">("center");
-  const [activeTab, setActiveTab] = useState<DetailTab>("details");
+  const [activeTab, setActiveTab] = useState<DetailTab>(initialTab || "details");
 
   // Form states
   const [name, setName] = useState("");
@@ -130,7 +138,11 @@ export function TaskDetailSheet({
       const id = requestAnimationFrame(() => setSubTaskOverrideId(null));
       return () => cancelAnimationFrame(id);
     }
-  }, [open, activityId]);
+    if (initialTab) {
+      const id = requestAnimationFrame(() => setActiveTab(initialTab));
+      return () => cancelAnimationFrame(id);
+    }
+  }, [open, activityId, initialTab]);
 
   const toggleViewMode = () => {
     const next = viewMode === "center" ? "side" : "center";
@@ -218,6 +230,19 @@ export function TaskDetailSheet({
     };
   }, [activeTaskId, open]);
 
+  // Live refresh comments & details while TaskDetailSheet is open
+  useEffect(() => {
+    if (!open || !activeTaskId || !realtime) return;
+    return realtime.subscribeActivity((evt) => {
+      if (
+        evt.activityId === activeTaskId &&
+        (evt.action === "commented" || evt.action === "updated")
+      ) {
+        void refreshTask();
+      }
+    });
+  }, [open, activeTaskId, realtime, refreshTask]);
+
   const handleSaveBasic = async () => {
     if (!task) return;
     setIsSaving(true);
@@ -257,8 +282,11 @@ export function TaskDetailSheet({
       onOpenChange(false);
       onTaskUpdated?.();
     } catch (err) {
-      console.error("Lỗi khi xóa task:", err);
-      alert("Không thể xóa công việc này.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa công việc này.", "Could not delete this task.")
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -709,7 +737,11 @@ export function TaskDetailSheet({
               <FilesLinksPanel task={task} onRefreshTask={refreshTask} />
             )}
             {activeTab === "comments" && (
-              <CommentsPanel task={task} onRefreshTask={refreshTask} />
+              <CommentsPanel
+                task={task}
+                onRefreshTask={refreshTask}
+                highlightCommentId={highlightCommentId}
+              />
             )}
             {activeTab === "feedback" && (
               <FeedbackPanel task={task} onRefreshTask={refreshTask} />

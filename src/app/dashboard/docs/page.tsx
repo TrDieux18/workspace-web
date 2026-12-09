@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { apiClient } from "@/lib/api-client";
 import {
   ArrowLeftIcon,
@@ -99,6 +100,7 @@ interface HistoryEntry {
 export default function DocsPage() {
   const { currentWorkspace } = useWorkspace();
   const { t, tr, locale } = useI18n();
+  const { confirm, toast } = useFeedback();
   const workspaceId = currentWorkspace?.id;
 
   const [folders, setFolders] = useState<DocFolder[]>([]);
@@ -298,7 +300,16 @@ export default function DocsPage() {
   };
 
   const handleDeleteDoc = async (id: string) => {
-    if (!confirm("Bạn có chắc muốn xóa tài liệu này?")) return;
+    const ok = await confirm({
+      title: tr("Xóa tài liệu", "Delete document"),
+      description: tr(
+        "Bạn có chắc muốn xóa tài liệu này? Thao tác này không thể hoàn tác.",
+        "Are you sure you want to delete this document? This action cannot be undone."
+      ),
+      confirmLabel: t("common.delete"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/documents/${id}`);
       const remaining = documents.filter((d) => d.id !== id);
@@ -306,8 +317,13 @@ export default function DocsPage() {
       if (activeDoc?.id === id) {
         selectDoc(remaining[0] || null);
       }
+      toast.success(tr("Đã xóa tài liệu.", "Document deleted."));
     } catch (err) {
-      console.error("Lỗi khi xóa tài liệu:", err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa tài liệu.", "Could not delete document.")
+      );
     }
   };
 
@@ -326,7 +342,11 @@ export default function DocsPage() {
       }
       window.open(res.url, "_blank", "noopener,noreferrer");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể tải tài liệu.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tải tài liệu.", "Could not download document.")
+      );
     }
   };
 
@@ -361,7 +381,16 @@ export default function DocsPage() {
   };
 
   const handleDeleteFolder = async (folder: DocFolder) => {
-    if (!confirm(`Xóa thư mục "${folder.name}"?`)) return;
+    const ok = await confirm({
+      title: tr("Xóa thư mục", "Delete folder"),
+      description: tr(
+        `Bạn có chắc muốn xóa thư mục "${folder.name}"?`,
+        `Are you sure you want to delete folder "${folder.name}"?`
+      ),
+      confirmLabel: t("common.delete"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/documents/folders/${folder.id}`);
       setFolders((prev) => prev.filter((f) => f.id !== folder.id));
@@ -369,8 +398,13 @@ export default function DocsPage() {
         setIsLoading(true);
         setSelectedFolderId(null);
       }
+      toast.success(tr("Đã xóa thư mục.", "Folder deleted."));
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể xóa thư mục.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa thư mục.", "Could not delete folder.")
+      );
     }
   };
 

@@ -34,6 +34,7 @@ export interface Translations {
     platform: string;
     home: string;
     inbox: string;
+    chat: string;
     myTasks: string;
     docs: string;
     examSchedules: string;
@@ -259,6 +260,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       platform: "Nền tảng",
       home: "Trang chủ",
       inbox: "Hộp thư đến",
+      chat: "Thảo luận",
       myTasks: "Việc của tôi",
       docs: "Tài liệu",
       examSchedules: "Lịch thi",
@@ -482,6 +484,7 @@ const DICTIONARY: Record<Locale, Translations> = {
       platform: "Platform",
       home: "Home",
       inbox: "Inbox",
+      chat: "Chat",
       myTasks: "My Tasks",
       docs: "Docs",
       examSchedules: "Exam Schedules",

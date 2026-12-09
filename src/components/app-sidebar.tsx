@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/auth-context";
 import { useI18n } from "@/contexts/i18n-context";
+import { useOptionalRealtime } from "@/contexts/realtime-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   BarChart3Icon,
@@ -23,6 +24,7 @@ import {
   FileTextIcon,
   HomeIcon,
   InboxIcon,
+  MessageSquareIcon,
   SettingsIcon,
   SlidersIcon,
   TimerIcon,
@@ -34,6 +36,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useAuth();
   const { t } = useI18n();
   const { isAdmin, isSuperAdmin } = usePermissions();
+  const realtime = useOptionalRealtime();
 
   const currentUser = user
     ? {
@@ -60,6 +63,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           title: t("nav.inbox"),
           url: "/dashboard/inbox",
           icon: <InboxIcon className="size-4" />,
+          badge: realtime?.unreadCount || 0,
+        },
+        {
+          title: t("nav.chat"),
+          url: "/dashboard/chat",
+          icon: <MessageSquareIcon className="size-4" />,
+          badge: realtime?.unreadChatCount || 0,
         },
         {
           title: t("nav.myTasks"),

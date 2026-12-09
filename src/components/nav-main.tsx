@@ -17,6 +17,7 @@ export interface NavSectionGroup {
     title: string;
     url: string;
     icon?: React.ReactNode;
+    badge?: number;
   }[];
 }
 
@@ -44,7 +45,12 @@ export function NavMain({ groups }: { groups: NavSectionGroup[] }) {
                   render={<Link href={item.url} />}
                 >
                   {item.icon}
-                  <span>{item.title}</span>
+                  <span className="flex-1 truncate">{item.title}</span>
+                  {item.badge != null && item.badge > 0 && (
+                    <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[10px] font-bold text-white group-data-[collapsible=icon]:hidden">
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  )}
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}

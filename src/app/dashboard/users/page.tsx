@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { usePermissions, type UserRole } from "@/hooks/use-permissions";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -91,6 +92,7 @@ function getInitials(name: string, email: string): string {
 
 export default function UsersPage() {
   const { t, tr } = useI18n();
+  const { confirm, toast } = useFeedback();
   const { isLoading: isAuthLoading } = useAuth();
   const {
     isAdmin,
@@ -239,18 +241,39 @@ export default function UsersPage() {
     try {
       await apiClient.patch(`/users/${u.id}/toggle-active`);
       triggerReload();
+      toast.success(
+        tr("Đã cập nhật trạng thái tài khoản.", "Account status updated.")
+      );
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể đổi trạng thái");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể đổi trạng thái.", "Could not change status.")
+      );
     }
   };
 
   const handleDeleteUser = async (u: UserItem) => {
-    if (!confirm(`Bạn có chắc muốn xóa người dùng "${u.name}" (${u.email})?`)) return;
+    const ok = await confirm({
+      title: tr("Xóa người dùng", "Delete user"),
+      description: tr(
+        `Bạn có chắc muốn xóa người dùng "${u.name}" (${u.email})?`,
+        `Are you sure you want to delete user "${u.name}" (${u.email})?`
+      ),
+      confirmLabel: t("common.delete"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/users/${u.id}`);
       triggerReload();
+      toast.success(tr("Đã xóa người dùng.", "User deleted."));
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể xóa người dùng");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa người dùng.", "Could not delete user.")
+      );
     }
   };
 
@@ -285,7 +308,11 @@ export default function UsersPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể export Excel");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể export Excel.", "Could not export Excel.")
+      );
     }
   };
 

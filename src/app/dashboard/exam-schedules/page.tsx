@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -60,6 +61,7 @@ interface ImportResult {
 export default function ExamSchedulesPage() {
   const { userRole } = usePermissions();
   const { t, tr, locale } = useI18n();
+  const { confirm, toast } = useFeedback();
   const canManage =
     userRole === "SUPERADMIN" || userRole === "CNBM" || userRole === "TM";
 
@@ -195,19 +197,37 @@ export default function ExamSchedulesPage() {
       setRoom("");
       await fetchSchedules();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Không thể tạo lịch thi");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tạo lịch thi.", "Could not create exam schedule.")
+      );
     } finally {
       setIsCreating(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Xóa lịch thi này?")) return;
+    const ok = await confirm({
+      title: tr("Xóa lịch thi", "Delete exam schedule"),
+      description: tr(
+        "Bạn có chắc muốn xóa lịch thi này?",
+        "Are you sure you want to delete this exam schedule?"
+      ),
+      confirmLabel: t("common.delete"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/exam-schedules/${id}`);
       await fetchSchedules();
+      toast.success(tr("Đã xóa lịch thi.", "Exam schedule deleted."));
     } catch (err) {
-      console.error(err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa lịch thi.", "Could not delete exam schedule.")
+      );
     }
   };
 

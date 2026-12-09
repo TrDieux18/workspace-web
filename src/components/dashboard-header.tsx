@@ -13,6 +13,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { NotificationBell } from "@/components/notification-bell";
+import { OnlinePresenceBar } from "@/components/online-presence-bar";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/contexts/i18n-context";
 import { useOptionalOnboarding } from "@/contexts/onboarding-context";
@@ -109,6 +110,9 @@ export function DashboardHeader({
             <HelpCircleIcon className="size-4" />
           </Button>
         )}
+
+        {/* Online Members */}
+        <OnlinePresenceBar />
 
         {/* Notifications */}
         <NotificationBell />

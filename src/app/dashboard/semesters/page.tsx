@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -72,7 +73,8 @@ function formatDate(iso: string): string {
 }
 
 export default function SemestersPage() {
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
+  const { confirm, toast } = useFeedback();
   const { userRole } = usePermissions();
   const canManageSemesters =
     userRole === "SUPERADMIN" || userRole === "CNBM" || userRole === "TM";
@@ -203,12 +205,26 @@ export default function SemestersPage() {
   };
 
   const handleDeleteSemester = async (sem: SemesterItem) => {
-    if (!confirm(`Bạn có chắc muốn xóa học kỳ "${sem.name}"?`)) return;
+    const ok = await confirm({
+      title: tr("Xóa học kỳ", "Delete semester"),
+      description: tr(
+        `Bạn có chắc muốn xóa học kỳ "${sem.name}"?`,
+        `Are you sure you want to delete semester "${sem.name}"?`
+      ),
+      confirmLabel: t("common.delete"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/semesters/${sem.id}`);
       triggerReload();
+      toast.success(tr("Đã xóa học kỳ.", "Semester deleted."));
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể xóa học kỳ");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa học kỳ.", "Could not delete semester.")
+      );
     }
   };
 
@@ -233,7 +249,11 @@ export default function SemestersPage() {
       await apiClient.delete(`/semesters/${semesterId}/blocks/${blockId}`);
       triggerReload();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể xóa block");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa block.", "Could not delete block.")
+      );
     }
   };
 

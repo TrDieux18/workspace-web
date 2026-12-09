@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Activity } from "@/types/activity";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ interface FilesLinksPanelProps {
 
 export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
   const { tr } = useI18n();
+  const { toast } = useFeedback();
   const [isUploading, setIsUploading] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkTitle, setLinkTitle] = useState("");
@@ -45,8 +47,11 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
       await apiClient.upload(`/activities/${task.id}/files`, formData);
       await onRefreshTask();
     } catch (err) {
-      console.error("Lỗi upload tệp đính kèm:", err);
-      alert("Không thể tải tệp lên.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tải tệp lên.", "Could not upload files.")
+      );
     } finally {
       setIsUploading(false);
     }
@@ -77,7 +82,11 @@ export function FilesLinksPanel({ task, onRefreshTask }: FilesLinksPanelProps) {
       setLinkTitle("");
       await onRefreshTask();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "URL không hợp lệ");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("URL không hợp lệ.", "Invalid URL.")
+      );
     } finally {
       setIsAddingLink(false);
     }

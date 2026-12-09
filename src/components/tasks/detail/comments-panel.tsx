@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Activity, ActivityComment, ReactionType } from "@/types/activity";
 import { useAuth } from "@/contexts/auth-context";
 import { useI18n } from "@/contexts/i18n-context";
@@ -42,9 +42,14 @@ function renderContentWithMentions(content: string) {
 interface CommentsPanelProps {
   task: Activity;
   onRefreshTask: () => Promise<void>;
+  highlightCommentId?: string | null;
 }
 
-export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
+export function CommentsPanel({
+  task,
+  onRefreshTask,
+  highlightCommentId,
+}: CommentsPanelProps) {
   const { user } = useAuth();
   const { tr, locale } = useI18n();
   const { currentWorkspace } = useWorkspace();
@@ -57,6 +62,15 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
   const [editText, setEditText] = useState("");
 
   const comments = task.comments || [];
+
+  useEffect(() => {
+    if (!highlightCommentId) return;
+    const id = requestAnimationFrame(() => {
+      const el = document.getElementById(`comment-${highlightCommentId}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [highlightCommentId, comments.length]);
 
   const mentionCandidates = useMemo(() => {
     const match = commentContent.match(/(?:^|\s)@([a-zA-Z0-9._-]*)$/);
@@ -163,12 +177,15 @@ export function CommentsPanel({ task, onRefreshTask }: CommentsPanelProps) {
     const isEditing = editingId === comment.id;
     const displayName = comment.user.name || comment.user.email;
 
+    const isHighlighted = highlightCommentId === comment.id;
+
     return (
       <div
+        id={`comment-${comment.id}`}
         key={comment.id}
-        className={`flex gap-3 rounded-xl border bg-card p-3 shadow-2xs ${
+        className={`flex gap-3 rounded-xl border bg-card p-3 shadow-2xs transition-all ${
           isReply ? "ml-7 bg-muted/20" : ""
-        }`}
+        } ${isHighlighted ? "ring-2 ring-purple-500/70 bg-purple-500/5" : ""}`}
       >
         <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-xs font-bold text-white shadow-xs">
           {displayName.slice(0, 2).toUpperCase()}

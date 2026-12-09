@@ -7,6 +7,7 @@ import { DashboardHeader } from "@/components/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   Dialog,
@@ -44,6 +45,7 @@ const PRESET_COLORS = [
 export default function StagesPage() {
   const { currentWorkspace, refreshWorkspaces } = useWorkspace();
   const { t, tr, locale } = useI18n();
+  const { toast } = useFeedback();
   const { canManageStages } = usePermissions();
   const [stages, setStages] = useState<Stage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -104,8 +106,11 @@ export default function StagesPage() {
       await fetchStages();
       await refreshWorkspaces();
     } catch (err) {
-      console.error("Lỗi khi tạo stage:", err);
-      alert("Không thể tạo cột quy trình mới.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tạo cột quy trình mới.", "Could not create stage.")
+      );
     } finally {
       setIsSaving(false);
     }
@@ -123,8 +128,11 @@ export default function StagesPage() {
       await fetchStages();
       await refreshWorkspaces();
     } catch (err) {
-      console.error("Lỗi khi cập nhật stage:", err);
-      alert("Không thể cập nhật cột quy trình.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể cập nhật cột quy trình.", "Could not update stage.")
+      );
     } finally {
       setIsSaving(false);
     }
@@ -138,9 +146,13 @@ export default function StagesPage() {
       setDeleteStage(null);
       await fetchStages();
       await refreshWorkspaces();
+      toast.success(tr("Đã xóa cột quy trình.", "Stage deleted."));
     } catch (err) {
-      console.error("Lỗi khi xóa stage:", err);
-      alert("Không thể xóa cột quy trình.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa cột quy trình.", "Could not delete stage.")
+      );
     } finally {
       setIsSaving(false);
     }

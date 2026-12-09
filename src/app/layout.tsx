@@ -8,6 +8,7 @@ import { AuthProvider } from "@/contexts/auth-context";
 import { WorkspaceProvider } from "@/contexts/workspace-context";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { I18nProvider } from "@/contexts/i18n-context";
+import { FeedbackProvider } from "@/contexts/feedback-context";
 import { OnboardingProvider } from "@/contexts/onboarding-context";
 import { OnboardingGuideDialog } from "@/components/onboarding-guide-dialog";
 
@@ -61,14 +62,16 @@ export default function RootLayout({
         </Script>
         <ThemeProvider>
           <I18nProvider>
-            <AuthProvider>
-              <WorkspaceProvider>
-                <OnboardingProvider>
-                  <TooltipProvider>{children}</TooltipProvider>
-                  <OnboardingGuideDialog />
-                </OnboardingProvider>
-              </WorkspaceProvider>
-            </AuthProvider>
+            <FeedbackProvider>
+              <AuthProvider>
+                <WorkspaceProvider>
+                  <OnboardingProvider>
+                    <TooltipProvider>{children}</TooltipProvider>
+                    <OnboardingGuideDialog />
+                  </OnboardingProvider>
+                </WorkspaceProvider>
+              </AuthProvider>
+            </FeedbackProvider>
           </I18nProvider>
         </ThemeProvider>
       </body>

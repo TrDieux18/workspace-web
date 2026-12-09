@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { useI18n } from "@/contexts/i18n-context";
@@ -29,10 +29,22 @@ import { cn } from "@/lib/utils";
 function DashboardContent() {
   const { currentWorkspace } = useWorkspace();
   const { t } = useI18n();
+  const router = useRouter();
   const searchParams = useSearchParams();
 
   const initialViewParam = searchParams.get("view");
   const filterStageId = searchParams.get("stageId");
+  const deepTaskId = searchParams.get("taskId");
+  const deepTabParam = searchParams.get("tab");
+  const deepCommentId = searchParams.get("commentId");
+  const deepTab =
+    deepTabParam === "comments" ||
+    deepTabParam === "files" ||
+    deepTabParam === "feedback" ||
+    deepTabParam === "people" ||
+    deepTabParam === "activity"
+      ? deepTabParam
+      : "details";
   const initialView: "board" | "list" | "calendar" | "timeline" =
     initialViewParam === "list"
       ? "list"
@@ -48,11 +60,20 @@ function DashboardContent() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Modals & Sheets
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [taskDetailOpen, setTaskDetailOpen] = useState(false);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(deepTaskId);
+  const [taskDetailOpen, setTaskDetailOpen] = useState(Boolean(deepTaskId));
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  useEffect(() => {
+    if (!deepTaskId) return;
+    const id = requestAnimationFrame(() => {
+      setSelectedTaskId(deepTaskId);
+      setTaskDetailOpen(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [deepTaskId, deepTabParam, deepCommentId]);
 
   const activeWorkspaceId = currentWorkspace?.id;
   useEffect(() => {
@@ -215,7 +236,19 @@ function DashboardContent() {
         <TaskDetailSheet
           activityId={selectedTaskId}
           open={taskDetailOpen}
-          onOpenChange={setTaskDetailOpen}
+          initialTab={deepTaskId === selectedTaskId ? deepTab : "details"}
+          highlightCommentId={deepTaskId === selectedTaskId ? deepCommentId : null}
+          onOpenChange={(nextOpen) => {
+            setTaskDetailOpen(nextOpen);
+            if (!nextOpen && deepTaskId) {
+              const nextParams = new URLSearchParams(searchParams.toString());
+              nextParams.delete("taskId");
+              nextParams.delete("tab");
+              nextParams.delete("commentId");
+              const qs = nextParams.toString();
+              router.replace(qs ? `/dashboard?${qs}` : "/dashboard");
+            }
+          }}
           onTaskUpdated={() => setRefreshTrigger((prev) => prev + 1)}
         />
 

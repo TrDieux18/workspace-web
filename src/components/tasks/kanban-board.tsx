@@ -24,6 +24,7 @@ import {
   CheckIcon,
 } from "lucide-react";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
 import { usePermissions } from "@/hooks/use-permissions";
 
 interface KanbanBoardProps {
@@ -52,6 +53,7 @@ export function KanbanBoard({
     isLoading: isWorkspaceLoading,
   } = useWorkspace();
   const { t, tr } = useI18n();
+  const { confirm, toast } = useFeedback();
   const { canManageStages } = usePermissions();
 
   const cardFields = [
@@ -211,21 +213,27 @@ export function KanbanBoard({
   };
 
   const handleDeleteStage = async (stageId: string) => {
-    if (
-      !confirm(
-        tr(
-          "Bạn có chắc muốn xóa cột này? Các task trong cột sẽ được chuyển sang cột khác.",
-          "Delete this stage? Tasks in this column will be moved to another stage."
-        )
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: tr("Xóa cột quy trình", "Delete stage"),
+      description: tr(
+        "Bạn có chắc muốn xóa cột này? Các task trong cột sẽ được chuyển sang cột khác.",
+        "Delete this stage? Tasks in this column will be moved to another stage."
+      ),
+      confirmLabel: t("common.delete"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/stages/${stageId}`);
       await refreshWorkspaces();
       await fetchActivities();
+      toast.success(tr("Đã xóa cột quy trình.", "Stage deleted."));
     } catch (error) {
-      console.error("Lỗi khi xóa stage:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : tr("Không thể xóa cột quy trình.", "Could not delete stage.")
+      );
     }
   };
 

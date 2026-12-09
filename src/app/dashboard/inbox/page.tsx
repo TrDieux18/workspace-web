@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,10 @@ import {
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api-client";
 import { useI18n } from "@/contexts/i18n-context";
+import { useFeedback } from "@/contexts/feedback-context";
+import { useRealtime } from "@/contexts/realtime-context";
 import { usePermissions } from "@/hooks/use-permissions";
+import { resolveNotificationCta } from "@/lib/notification-cta";
 import {
   InboxIcon,
   CheckCheckIcon,
@@ -27,25 +30,26 @@ import {
   BellPlusIcon,
   SendIcon,
   MailCheckIcon,
+  ArrowRightIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-interface NotificationItem {
-  id: string;
-  title: string;
-  message?: string | null;
-  type: string;
-  isRead: boolean;
-  createdAt: string;
-}
 
 export default function InboxPage() {
   const { currentWorkspace } = useWorkspace();
   const { t, tr, locale } = useI18n();
+  const { confirm, toast } = useFeedback();
   const { canSendReminders } = usePermissions();
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState<number>(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    notifications,
+    unreadCount,
+    refreshNotifications,
+    markAsRead,
+    markAllAsRead,
+    deleteNotification,
+    clearAllNotifications,
+    navigateToNotification,
+  } = useRealtime();
+  const [isLoading, setIsLoading] = useState(notifications.length === 0);
   const [filterType, setFilterType] = useState<"all" | "unread" | "read">("all");
 
   // Reminder Dialog State
@@ -59,73 +63,55 @@ export default function InboxPage() {
 
   const members = currentWorkspace?.members || [];
 
-  const fetchNotifications = useCallback(async () => {
-    try {
-      const data = await apiClient.get<{
-        items: NotificationItem[];
-        unreadCount: number;
-      }>("/notifications");
-      setNotifications(data?.items || []);
-      setUnreadCount(data?.unreadCount || 0);
-    } catch (err) {
-      console.error("Lỗi khi tải thông báo:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      if (!cancelled) {
-        await fetchNotifications();
+      try {
+        await refreshNotifications();
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [fetchNotifications]);
+  }, [refreshNotifications]);
 
   const handleMarkAsRead = async (id: string) => {
-    try {
-      await apiClient.patch(`/notifications/${id}/read`);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
-    } catch {
-      // Ignored
-    }
+    await markAsRead(id);
   };
 
   const handleMarkAllAsRead = async () => {
-    try {
-      await apiClient.patch("/notifications/read-all");
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadCount(0);
-    } catch {
-      // Ignored
-    }
+    await markAllAsRead();
   };
 
   const handleClearAll = async () => {
-    if (!confirm("Bạn có chắc muốn xóa toàn bộ thông báo trong hộp thư?")) return;
+    const ok = await confirm({
+      title: tr("Xóa toàn bộ thông báo", "Clear all notifications"),
+      description: tr(
+        "Bạn có chắc muốn xóa toàn bộ thông báo trong hộp thư?",
+        "Are you sure you want to clear all notifications in your inbox?"
+      ),
+      confirmLabel: tr("Xóa tất cả", "Clear all"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
-      await apiClient.patch("/notifications/clear-all");
-      setNotifications([]);
-      setUnreadCount(0);
-    } catch {
-      // Ignored
+      await clearAllNotifications();
+      toast.success(tr("Đã xóa toàn bộ thông báo.", "Inbox cleared."));
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể xóa thông báo.", "Could not clear notifications.")
+      );
     }
   };
 
   const handleDelete = async (id: string) => {
-    try {
-      await apiClient.delete(`/notifications/${id}`);
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-    } catch {
-      // Ignored
-    }
+    await deleteNotification(id);
   };
 
   const toggleRecipient = (userId: string) => {
@@ -159,7 +145,7 @@ export default function InboxPage() {
       setReminderTitle("");
       setReminderMessage("");
       setSelectedUserIds([]);
-      await fetchNotifications();
+      await refreshNotifications();
     } catch (err: unknown) {
       setReminderFeedback(
         err instanceof Error ? err.message : "Không thể gửi nhắc nhở."
@@ -285,10 +271,18 @@ export default function InboxPage() {
                 <Loader2Icon className="size-6 animate-spin text-purple-600" />
               </div>
             ) : filteredNotifications.length > 0 ? (
-              filteredNotifications.map((n) => (
+              filteredNotifications.map((n) => {
+                const cta = resolveNotificationCta(n, tr);
+                return (
                 <div
                   key={n.id}
-                  onClick={() => !n.isRead && handleMarkAsRead(n.id)}
+                  onClick={() => {
+                    if (cta) {
+                      void navigateToNotification(n);
+                    } else if (!n.isRead) {
+                      void handleMarkAsRead(n.id);
+                    }
+                  }}
                   className={cn(
                     "flex items-start justify-between gap-4 p-4 hover:bg-muted/30 transition-colors cursor-pointer group",
                     !n.isRead && "bg-purple-500/5"
@@ -315,13 +309,28 @@ export default function InboxPage() {
                       {n.message && (
                         <p className="text-xs text-muted-foreground">{n.message}</p>
                       )}
-                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/80 pt-1">
-                        <ClockIcon className="size-3" />
-                        <span>
-                          {new Date(n.createdAt).toLocaleString(
-                            locale === "vi" ? "vi-VN" : "en-US"
-                          )}
+                      <div className="flex items-center gap-3 text-[11px] text-muted-foreground/80 pt-1">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ClockIcon className="size-3" />
+                          <span>
+                            {new Date(n.createdAt).toLocaleString(
+                              locale === "vi" ? "vi-VN" : "en-US"
+                            )}
+                          </span>
                         </span>
+                        {cta && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void navigateToNotification(n);
+                            }}
+                            className="inline-flex items-center gap-1 font-semibold text-purple-600 hover:underline cursor-pointer"
+                          >
+                            <span>{cta.label}</span>
+                            <ArrowRightIcon className="size-3" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -354,7 +363,8 @@ export default function InboxPage() {
                     </Button>
                   </div>
                 </div>
-              ))
+                );
+              })
             ) : (
               <div className="p-16 text-center text-xs text-muted-foreground">
                 {t("inbox.emptyMessage")}
