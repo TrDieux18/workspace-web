@@ -6,8 +6,10 @@ import { useAuth } from "@/contexts/auth-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Activity } from "@/types/activity";
 import { apiClient } from "@/lib/api-client";
+import { buildTasksReportCsv, downloadTextFile } from "@/lib/ics-export";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Button } from "@/components/ui/button";
+import { useFeedback } from "@/contexts/feedback-context";
 import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 import {
   BarChart,
@@ -32,6 +34,7 @@ import {
   UsersIcon,
   CalendarIcon,
   RefreshCwIcon,
+  FileSpreadsheetIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +50,7 @@ export default function ReportsPage() {
   const { isAdmin, isWorkspaceAdmin } = usePermissions();
   const { currentWorkspace } = useWorkspace();
   const { t, tr, locale } = useI18n();
+  const { toast } = useFeedback();
 
   const canViewTeam = isAdmin || isWorkspaceAdmin;
   const [scope, setScope] = useState<"personal" | "team">("team");
@@ -233,6 +237,53 @@ export default function ReportsPage() {
     .sort((a, b) => new Date(a.endTime!).getTime() - new Date(b.endTime!).getTime())
     .slice(0, 5);
 
+  const handleExportReport = () => {
+    if (scopedActivities.length === 0) {
+      toast.info(
+        tr("Chưa có dữ liệu công việc để xuất.", "No task data to export.")
+      );
+      return;
+    }
+
+    const csv = buildTasksReportCsv(
+      scopedActivities.map((act) => ({
+        name: act.name,
+        stageTitle: act.stage?.title ? localizeStageTitle(act.stage.title, locale) : "",
+        priority: act.priority || "medium",
+        status: act.status,
+        assigneesText: (act.assignees || [])
+          .map((a) => a.user.name || a.user.email)
+          .join("; "),
+        dueDate: act.endTime
+          ? new Date(act.endTime).toLocaleString(locale === "vi" ? "vi-VN" : "en-US")
+          : "",
+      })),
+      [
+        tr("Tên công việc", "Task Name"),
+        tr("Giai đoạn", "Stage"),
+        tr("Độ ưu tiên", "Priority"),
+        tr("Trạng thái", "Status"),
+        tr("Người thực hiện", "Assignees"),
+        tr("Hạn chót", "Due Date"),
+      ]
+    );
+    const slug = (currentWorkspace?.name || "workspace")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    downloadTextFile(
+      `bao-cao-${slug || "workspace"}.csv`,
+      csv,
+      "text/csv;charset=utf-8"
+    );
+    toast.success(
+      tr(
+        `Đã xuất báo cáo ${scopedActivities.length} công việc`,
+        `Exported ${scopedActivities.length} tasks`
+      )
+    );
+  };
+
   return (
     <>
         <DashboardHeader
@@ -270,6 +321,18 @@ export default function ReportsPage() {
                   </button>
                 </div>
               )}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportReport}
+                className="gap-1.5 text-xs shadow-xs"
+              >
+                <FileSpreadsheetIcon className="size-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">
+                  {tr("Xuất Excel", "Export CSV")}
+                </span>
+              </Button>
 
               <Button
                 variant="outline"

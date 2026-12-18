@@ -2,17 +2,23 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
 import { useFeedback } from "@/contexts/feedback-context";
-import { useI18n } from "@/contexts/i18n-context";
+import { localizeStageTitle, useI18n } from "@/contexts/i18n-context";
 import {
   useRealtime,
   type ChatImageAttachment,
@@ -27,14 +33,20 @@ import {
   replaceComposerTrigger,
 } from "@/lib/chat-composer";
 import { cn } from "@/lib/utils";
-import type { Activity } from "@/types/activity";
+import type { Activity, ActivityPriority } from "@/types/activity";
 import {
   ArrowRightIcon,
   CheckSquareIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   ClipboardListIcon,
   ImagePlusIcon,
+  ListPlusIcon,
   Loader2Icon,
   MessageSquareIcon,
+  PinIcon,
+  PinOffIcon,
+  SearchIcon,
   SendIcon,
   Trash2Icon,
   UsersIcon,
@@ -84,6 +96,7 @@ function renderContentWithMentions(content: string) {
 }
 
 function WorkspaceChatContent() {
+  const router = useRouter();
   const { user } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const { tr, t, locale } = useI18n();
@@ -95,6 +108,7 @@ function WorkspaceChatContent() {
     clearUnreadChat,
     sendChatMessage,
     deleteChatMessage,
+    togglePinChatMessage,
     emitTyping,
     subscribeChat,
     subscribeTyping,
@@ -106,11 +120,16 @@ function WorkspaceChatContent() {
   const workspaceId = currentWorkspace?.id;
 
   const [messages, setMessages] = useState<WorkspaceChatMessage[]>([]);
+  const [pinnedMessages, setPinnedMessages] = useState<WorkspaceChatMessage[]>([]);
+  const [pinnedExpanded, setPinnedExpanded] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isSending, setIsSending] = useState(false);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [draft, setDraft] = useState("");
   const [cursorPos, setCursorPos] = useState(0);
@@ -126,6 +145,15 @@ function WorkspaceChatContent() {
   const [previewImage, setPreviewImage] = useState<ChatImageAttachment | null>(
     null
   );
+
+  // Create Task from Chat Message dialog state
+  const [taskModalMessage, setTaskModalMessage] =
+    useState<WorkspaceChatMessage | null>(null);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskStageId, setTaskStageId] = useState("");
+  const [taskPriority, setTaskPriority] = useState<ActivityPriority>("medium");
+  const [isCreatingTask, setIsCreatingTask] = useState(false);
 
   const [typingUserIds, setTypingUserIds] = useState<string[]>([]);
   const [showMembersDrawer, setShowMembersDrawer] = useState(false);
@@ -145,6 +173,14 @@ function WorkspaceChatContent() {
     [currentWorkspace?.members]
   );
 
+  const stages = useMemo(
+    () =>
+      [...(currentWorkspace?.stages || [])].sort(
+        (a, b) => a.position - b.position
+      ),
+    [currentWorkspace?.stages]
+  );
+
   const currentMemberRole = !user?.id || !currentWorkspace
     ? null
     : currentWorkspace.ownerId === user.id
@@ -162,6 +198,13 @@ function WorkspaceChatContent() {
     });
   }, []);
 
+  const focusMessageById = useCallback((id: string) => {
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`msg-${id}`);
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, []);
+
   const loadWorkspaceTasks = useCallback(async (wsId: string) => {
     try {
       const data = await apiClient.get<Activity[]>("/activities", {
@@ -174,6 +217,18 @@ function WorkspaceChatContent() {
     }
   }, []);
 
+  const loadMessages = useCallback(
+    async (wsId: string, searchTerm?: string) => {
+      const trimmedSearch = searchTerm?.trim() || undefined;
+      const res = await apiClient.get<MessagesResponse>(
+        `/workspaces/${wsId}/chat/messages`,
+        { limit: 50, ...(trimmedSearch ? { search: trimmedSearch } : {}) }
+      );
+      return res;
+    },
+    []
+  );
+
   useEffect(() => {
     if (!workspaceId) return;
     let cancelled = false;
@@ -181,22 +236,22 @@ function WorkspaceChatContent() {
       setIsLoading(true);
       clearUnreadChat();
       try {
-        const [res] = await Promise.all([
-          apiClient.get<MessagesResponse>(
-            `/workspaces/${workspaceId}/chat/messages`,
-            { limit: 50 }
-          ),
+        const [res, pinned] = await Promise.all([
+          loadMessages(workspaceId),
+          apiClient
+            .get<WorkspaceChatMessage[]>(
+              `/workspaces/${workspaceId}/chat/pinned`
+            )
+            .catch(() => [] as WorkspaceChatMessage[]),
           loadWorkspaceTasks(workspaceId),
         ]);
         if (!cancelled) {
           setMessages(res?.items || []);
           setNextCursor(res?.nextCursor || null);
           setHasMore(Boolean(res?.hasMore));
+          setPinnedMessages(Array.isArray(pinned) ? pinned : []);
           if (highlightMessageId) {
-            requestAnimationFrame(() => {
-              const target = document.getElementById(`msg-${highlightMessageId}`);
-              target?.scrollIntoView({ behavior: "smooth", block: "center" });
-            });
+            focusMessageById(highlightMessageId);
           } else {
             scrollToBottom();
           }
@@ -225,10 +280,37 @@ function WorkspaceChatContent() {
     clearUnreadChat,
     highlightMessageId,
     scrollToBottom,
+    focusMessageById,
     loadWorkspaceTasks,
+    loadMessages,
     toast,
     tr,
   ]);
+
+  // Debounced server-side chat search when searchOpen is active
+  useEffect(() => {
+    if (!workspaceId || !searchOpen) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await loadMessages(workspaceId, searchQuery);
+          if (!cancelled) {
+            setMessages(res?.items || []);
+            setNextCursor(res?.nextCursor || null);
+            setHasMore(Boolean(res?.hasMore));
+          }
+        } catch {
+          // Ignored
+        }
+      })();
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [workspaceId, searchOpen, searchQuery, loadMessages]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -251,10 +333,12 @@ function WorkspaceChatContent() {
       if (evt.workspaceId !== workspaceId) return;
       if (evt.action === "created" && evt.message) {
         const incoming = evt.message;
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === incoming.id)) return prev;
-          return [...prev, incoming];
-        });
+        if (!searchQuery.trim()) {
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === incoming.id)) return prev;
+            return [...prev, incoming];
+          });
+        }
         clearUnreadChat();
         const el = scrollContainerRef.current;
         const nearBottom =
@@ -264,9 +348,32 @@ function WorkspaceChatContent() {
         }
       } else if (evt.action === "deleted") {
         setMessages((prev) => prev.filter((m) => m.id !== evt.messageId));
+        setPinnedMessages((prev) => prev.filter((m) => m.id !== evt.messageId));
+      } else if (evt.action === "pinned") {
+        const nextPinned = Boolean(evt.isPinned);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === evt.messageId ? { ...m, isPinned: nextPinned } : m
+          )
+        );
+        setPinnedMessages((prev) => {
+          if (!nextPinned) {
+            return prev.filter((m) => m.id !== evt.messageId);
+          }
+          if (!evt.message) return prev;
+          const without = prev.filter((m) => m.id !== evt.messageId);
+          return [evt.message, ...without].slice(0, 10);
+        });
       }
     });
-  }, [workspaceId, subscribeChat, clearUnreadChat, scrollToBottom, user?.id]);
+  }, [
+    workspaceId,
+    searchQuery,
+    subscribeChat,
+    clearUnreadChat,
+    scrollToBottom,
+    user?.id,
+  ]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -302,9 +409,14 @@ function WorkspaceChatContent() {
     if (!workspaceId || !nextCursor || isLoadingOlder) return;
     setIsLoadingOlder(true);
     try {
+      const trimmedSearch = searchQuery.trim() || undefined;
       const res = await apiClient.get<MessagesResponse>(
         `/workspaces/${workspaceId}/chat/messages`,
-        { cursor: nextCursor, limit: 50 }
+        {
+          cursor: nextCursor,
+          limit: 50,
+          ...(trimmedSearch ? { search: trimmedSearch } : {}),
+        }
       );
       setMessages((prev) => {
         const existingIds = new Set(prev.map((m) => m.id));
@@ -589,9 +701,11 @@ function WorkspaceChatContent() {
         attachments: attachmentsSnapshot,
         taskIds: tasksSnapshot.map((item) => item.id),
       });
-      setMessages((prev) =>
-        prev.some((m) => m.id === created.id) ? prev : [...prev, created]
-      );
+      if (!searchQuery.trim()) {
+        setMessages((prev) =>
+          prev.some((m) => m.id === created.id) ? prev : [...prev, created]
+        );
+      }
       scrollToBottom();
     } catch (err) {
       setDraft(content);
@@ -661,12 +775,89 @@ function WorkspaceChatContent() {
     try {
       await deleteChatMessage(workspaceId, messageId);
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      setPinnedMessages((prev) => prev.filter((m) => m.id !== messageId));
     } catch (err) {
       toast.error(
         err instanceof Error
           ? err.message
           : tr("Không thể xóa tin nhắn.", "Could not delete message.")
       );
+    }
+  };
+
+  const handleTogglePin = async (msg: WorkspaceChatMessage) => {
+    if (!workspaceId) return;
+    try {
+      const updated = await togglePinChatMessage(workspaceId, msg.id);
+      toast.success(
+        updated.isPinned
+          ? tr("Đã ghim tin nhắn.", "Message pinned.")
+          : tr("Đã bỏ ghim tin nhắn.", "Message unpinned.")
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể cập nhật trạng thái ghim.", "Could not update pin state.")
+      );
+    }
+  };
+
+  const openCreateTaskFromMessage = (msg: WorkspaceChatMessage) => {
+    const author = msg.user?.name || msg.user?.email || "User";
+    const cleaned = msg.content.trim();
+    const defaultTitle = cleaned
+      ? cleaned.split("\n")[0].slice(0, 120)
+      : tr(`Task từ tin nhắn của ${author}`, `Task from ${author}'s message`);
+
+    const imageLines = (msg.metadata?.images || [])
+      .map((img) => `- ${img.name || "Image"}: ${img.url}`)
+      .join("\n");
+    const fullDescription = [
+      cleaned || tr("Được tạo từ kênh thảo luận chung.", "Created from workspace chat."),
+      imageLines ? `\n${tr("Ảnh đính kèm", "Images")}:\n${imageLines}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    setTaskTitle(defaultTitle);
+    setTaskDescription(fullDescription);
+    setTaskStageId(stages[0]?.id || "");
+    setTaskPriority("medium");
+    setTaskModalMessage(msg);
+  };
+
+  const handleCreateTaskSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workspaceId || !taskTitle.trim() || isCreatingTask) return;
+
+    setIsCreatingTask(true);
+    try {
+      const created = await apiClient.post<Activity>("/activities", {
+        workspaceId,
+        name: taskTitle.trim(),
+        description: taskDescription.trim() || undefined,
+        type: "task",
+        priority: taskPriority,
+        stageId: taskStageId || undefined,
+      });
+      setTaskModalMessage(null);
+      toast.info(
+        tr(`Đã tạo công việc "${created.name}"`, `Created task "${created.name}"`),
+        {
+          label: tr("Mở công việc", "Open task"),
+          onClick: () =>
+            router.push(`/dashboard?taskId=${encodeURIComponent(created.id)}&tab=details`),
+        }
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr("Không thể tạo công việc.", "Could not create task.")
+      );
+    } finally {
+      setIsCreatingTask(false);
     }
   };
 
@@ -756,16 +947,34 @@ function WorkspaceChatContent() {
           { label: t("nav.chat") },
         ]}
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowMembersDrawer((prev) => !prev)}
-            className="lg:hidden gap-1.5 text-xs"
-          >
-            <UsersIcon className="size-3.5" />
-            <span>{onlineMembers.length}</span>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant={searchOpen ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => {
+                if (searchOpen) {
+                  setSearchQuery("");
+                }
+                setSearchOpen((prev) => !prev);
+              }}
+              className="gap-1.5 text-xs h-8"
+              title={tr("Tìm kiếm tin nhắn", "Search messages")}
+            >
+              <SearchIcon className="size-3.5" />
+              <span className="hidden sm:inline">{t("common.search")}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowMembersDrawer((prev) => !prev)}
+              className="lg:hidden gap-1.5 text-xs h-8"
+            >
+              <UsersIcon className="size-3.5" />
+              <span>{onlineMembers.length}</span>
+            </Button>
+          </div>
         }
       />
 
@@ -812,6 +1021,96 @@ function WorkspaceChatContent() {
             </div>
           </div>
 
+          {/* Search Bar */}
+          {searchOpen && (
+            <div className="flex items-center gap-2 border-b bg-muted/30 px-4 py-2">
+              <SearchIcon className="size-3.5 text-muted-foreground shrink-0" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={tr(
+                  "Tìm kiếm theo nội dung tin nhắn...",
+                  "Search message history..."
+                )}
+                className="h-8 text-xs bg-background"
+                autoFocus
+              />
+              {searchQuery && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSearchQuery("")}
+                  className="h-7 px-2 text-xs"
+                >
+                  <XIcon className="size-3.5" />
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Pinned Messages Banner */}
+          {pinnedMessages.length > 0 && (
+            <div className="border-b bg-amber-500/5 px-4 py-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setPinnedExpanded((prev) => !prev)}
+                className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <PinIcon className="size-3.5 text-amber-600 shrink-0" />
+                  <span className="font-semibold text-amber-700 dark:text-amber-300 shrink-0">
+                    {tr("Tin nhắn đã ghim", "Pinned")} ({pinnedMessages.length})
+                  </span>
+                  <span className="truncate text-muted-foreground">
+                    {pinnedMessages[0].content ||
+                      tr("[Hình ảnh / Đính kèm]", "[Image / Attachment]")}
+                  </span>
+                </div>
+                {pinnedExpanded ? (
+                  <ChevronUpIcon className="size-3.5 text-muted-foreground shrink-0" />
+                ) : (
+                  <ChevronDownIcon className="size-3.5 text-muted-foreground shrink-0" />
+                )}
+              </button>
+
+              {pinnedExpanded && (
+                <div className="mt-2 space-y-1.5 border-t border-amber-500/20 pt-2 max-h-36 overflow-y-auto">
+                  {pinnedMessages.map((pm) => (
+                    <div
+                      key={pm.id}
+                      onClick={() => focusMessageById(pm.id)}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-background/80 px-2.5 py-1.5 hover:bg-background cursor-pointer border border-amber-500/15"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="font-semibold text-foreground mr-1.5">
+                          {pm.user?.name || pm.user?.email}:
+                        </span>
+                        <span className="text-muted-foreground truncate">
+                          {pm.content ||
+                            tr("[Hình ảnh / Đính kèm]", "[Image / Attachment]")}
+                        </span>
+                      </div>
+                      {canModerate && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleTogglePin(pm);
+                          }}
+                          className="text-muted-foreground hover:text-amber-600 p-0.5 cursor-pointer"
+                          title={tr("Bỏ ghim", "Unpin")}
+                        >
+                          <PinOffIcon className="size-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Messages */}
           <div
             ref={scrollContainerRef}
@@ -843,14 +1142,21 @@ function WorkspaceChatContent() {
               <div className="flex h-full min-h-[240px] flex-col items-center justify-center text-center text-muted-foreground gap-2">
                 <MessageSquareIcon className="size-8 opacity-30" />
                 <p className="text-sm font-medium">
-                  {tr("Chưa có tin nhắn nào.", "No messages yet.")}
+                  {searchQuery.trim()
+                    ? tr(
+                        "Không tìm thấy tin nhắn phù hợp.",
+                        "No matching messages found."
+                      )
+                    : tr("Chưa có tin nhắn nào.", "No messages yet.")}
                 </p>
-                <p className="text-xs">
-                  {tr(
-                    "Hãy bắt đầu cuộc trò chuyện chung cho workspace này!",
-                    "Start a conversation for this workspace!"
-                  )}
-                </p>
+                {!searchQuery.trim() && (
+                  <p className="text-xs">
+                    {tr(
+                      "Hãy bắt đầu cuộc trò chuyện chung cho workspace này!",
+                      "Start a conversation for this workspace!"
+                    )}
+                  </p>
+                )}
               </div>
             ) : (
               messages.map((msg) => {
@@ -894,6 +1200,12 @@ function WorkspaceChatContent() {
                             { hour: "2-digit", minute: "2-digit" }
                           )}
                         </span>
+                        {msg.isPinned && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-amber-600">
+                            <PinIcon className="size-2.5" />
+                            {tr("Đã ghim", "Pinned")}
+                          </span>
+                        )}
                       </div>
 
                       <div
@@ -902,6 +1214,7 @@ function WorkspaceChatContent() {
                           isMine
                             ? "bg-purple-600/10 border-purple-500/20 text-foreground"
                             : "bg-card border-border text-foreground",
+                          msg.isPinned && "border-amber-500/40",
                           isHighlighted && "ring-2 ring-purple-500"
                         )}
                       >
@@ -979,16 +1292,51 @@ function WorkspaceChatContent() {
                         )}
                       </div>
                     </div>
-                    {canDelete && (
+
+                    {/* Hover Actions: Create Task, Pin, Delete */}
+                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                       <button
                         type="button"
-                        onClick={() => void handleDeleteMessage(msg.id)}
-                        className="opacity-0 group-hover:opacity-100 p-1 text-muted-foreground hover:text-rose-600 transition-opacity cursor-pointer"
-                        title={tr("Xóa tin nhắn", "Delete message")}
+                        onClick={() => openCreateTaskFromMessage(msg)}
+                        className="p-1 text-muted-foreground hover:text-purple-600 cursor-pointer"
+                        title={tr("Tạo Task từ tin nhắn", "Create Task from message")}
                       >
-                        <Trash2Icon className="size-3.5" />
+                        <ListPlusIcon className="size-3.5" />
                       </button>
-                    )}
+                      {canModerate && (
+                        <button
+                          type="button"
+                          onClick={() => void handleTogglePin(msg)}
+                          className={cn(
+                            "p-1 cursor-pointer",
+                            msg.isPinned
+                              ? "text-amber-600 hover:text-amber-700"
+                              : "text-muted-foreground hover:text-amber-600"
+                          )}
+                          title={
+                            msg.isPinned
+                              ? tr("Bỏ ghim tin nhắn", "Unpin message")
+                              : tr("Ghim tin nhắn", "Pin message")
+                          }
+                        >
+                          {msg.isPinned ? (
+                            <PinOffIcon className="size-3.5" />
+                          ) : (
+                            <PinIcon className="size-3.5" />
+                          )}
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteMessage(msg.id)}
+                          className="p-1 text-muted-foreground hover:text-rose-600 cursor-pointer"
+                          title={tr("Xóa tin nhắn", "Delete message")}
+                        >
+                          <Trash2Icon className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })
@@ -1249,6 +1597,97 @@ function WorkspaceChatContent() {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Create Task from Chat Message Dialog */}
+      <Dialog
+        open={Boolean(taskModalMessage)}
+        onOpenChange={(open) => {
+          if (!open) setTaskModalMessage(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ListPlusIcon className="size-4 text-purple-600" />
+              {tr("Tạo công việc từ tin nhắn", "Create Task from Message")}
+            </DialogTitle>
+            <DialogDescription>
+              {tr(
+                "Chuyển nhanh nội dung trao đổi thành công việc mới trên bảng Kanban.",
+                "Turn this chat message into a tracked task on your Kanban board."
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateTaskSubmit} className="space-y-3.5">
+            <div className="space-y-1.5">
+              <Label>{tr("Tiêu đề công việc *", "Task Title *")}</Label>
+              <Input
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>{t("tasks.description")}</Label>
+              <textarea
+                rows={4}
+                value={taskDescription}
+                onChange={(e) => setTaskDescription(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-purple-600"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>{t("tasks.stage")}</Label>
+                <Select
+                  value={taskStageId}
+                  onValueChange={setTaskStageId}
+                  options={stages.map((s) => ({
+                    value: s.id,
+                    label: localizeStageTitle(s.title, locale),
+                  }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>{t("tasks.priority")}</Label>
+                <Select
+                  value={taskPriority}
+                  onValueChange={(v) => setTaskPriority(v as ActivityPriority)}
+                  options={[
+                    { value: "low", label: t("priority.low") },
+                    { value: "medium", label: t("priority.medium") },
+                    { value: "high", label: t("priority.high") },
+                    { value: "urgent", label: t("priority.urgent") },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setTaskModalMessage(null)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={!taskTitle.trim() || isCreatingTask}
+                className="bg-purple-600 hover:bg-purple-700 text-white"
+              >
+                {isCreatingTask && (
+                  <Loader2Icon className="size-3.5 animate-spin mr-1.5" />
+                )}
+                {t("common.create")}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>

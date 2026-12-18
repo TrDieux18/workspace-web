@@ -265,6 +265,7 @@ export default function WorkspaceSettingsPage() {
           <div className="rounded-2xl border bg-card p-4 md:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               {currentWorkspace?.avatars ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={currentWorkspace.avatars}
                   alt={currentWorkspace.name}

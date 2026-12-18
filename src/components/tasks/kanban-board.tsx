@@ -34,13 +34,6 @@ interface KanbanBoardProps {
   searchQuery?: string;
 }
 
-const CARD_FIELDS = [
-  { key: "description", label: "Mô tả ngắn" },
-  { key: "priority", label: "Độ ưu tiên" },
-  { key: "dueDate", label: "Hạn chót" },
-  { key: "assignees", label: "Người thực hiện" },
-];
-
 export function KanbanBoard({
   onSelectTask,
   onOpenCreateDialog,

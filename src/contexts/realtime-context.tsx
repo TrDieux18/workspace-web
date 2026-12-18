@@ -74,15 +74,17 @@ export interface WorkspaceChatMessage {
   userId: string;
   content: string;
   metadata?: WorkspaceChatMetadata | null;
+  isPinned?: boolean;
   createdAt: string;
   updatedAt: string;
   user: ChatUserSummary;
 }
 
 export interface WorkspaceChatEventPayload {
-  action: "created" | "deleted";
+  action: "created" | "deleted" | "pinned";
   workspaceId: string;
   messageId: string;
+  isPinned?: boolean;
   message?: WorkspaceChatMessage;
 }
 
@@ -131,6 +133,11 @@ interface RealtimeContextType {
     payload: SendChatMessagePayload
   ) => Promise<WorkspaceChatMessage>;
   deleteChatMessage: (workspaceId: string, messageId: string) => Promise<void>;
+  togglePinChatMessage: (
+    workspaceId: string,
+    messageId: string,
+    isPinned?: boolean
+  ) => Promise<WorkspaceChatMessage>;
   emitTyping: (workspaceId: string, isTyping: boolean) => void;
   subscribeChat: (handler: (evt: WorkspaceChatEventPayload) => void) => () => void;
   subscribeTyping: (handler: (evt: ChatTypingEventPayload) => void) => () => void;
@@ -449,6 +456,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           }
         });
 
+        socket.on("chat:pinned", (payload: WorkspaceChatEventPayload) => {
+          if (disposed || !payload) return;
+          for (const listener of chatListenersRef.current) {
+            listener(payload);
+          }
+        });
+
         socket.on("chat:typing", (payload: ChatTypingEventPayload) => {
           if (disposed || !payload) return;
           for (const listener of typingListenersRef.current) {
@@ -521,35 +535,65 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isAuthenticated, currentUserId]);
 
-  // Switch Socket.IO workspace room when active workspace changes
+  // Switch Socket.IO workspace room & load persistent unread chat count when workspace changes
   useEffect(() => {
-    const socket = socketRef.current;
-    if (!socket?.connected || !workspaceId) return;
-
+    if (!isAuthenticated || !workspaceId) return;
     let cancelled = false;
-    socket.emit(
-      "workspace:join",
-      { workspaceId },
-      (ack?: WorkspaceSnapshotResponse) => {
-        if (cancelled || !ack?.ok) return;
+
+    const loadUnread = async () => {
+      if (pathnameRef.current === "/dashboard/chat") {
         setUnreadChatCount(0);
-        if (Array.isArray(ack.onlineUserIds)) {
-          setOnlineUserIds(ack.onlineUserIds);
-        }
-        if (ack.lastSeenByUserId) {
-          setLastSeenByUserId(ack.lastSeenByUserId);
-        }
+        return;
       }
-    );
+      try {
+        const res = await apiClient.get<{ unreadCount: number }>(
+          `/workspaces/${workspaceId}/chat/unread-count`
+        );
+        if (!cancelled) {
+          setUnreadChatCount(res?.unreadCount || 0);
+        }
+      } catch {
+        // Ignored
+      }
+    };
+    void loadUnread();
+
+    const socket = socketRef.current;
+    if (socket?.connected) {
+      socket.emit(
+        "workspace:join",
+        { workspaceId },
+        (ack?: WorkspaceSnapshotResponse) => {
+          if (cancelled || !ack?.ok) return;
+          if (Array.isArray(ack.onlineUserIds)) {
+            setOnlineUserIds(ack.onlineUserIds);
+          }
+          if (ack.lastSeenByUserId) {
+            setLastSeenByUserId(ack.lastSeenByUserId);
+          }
+        }
+      );
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [workspaceId]);
+  }, [isAuthenticated, workspaceId]);
 
   const clearUnreadChat = useCallback(() => {
     setUnreadChatCount(0);
-  }, []);
+    const wsId = activeWorkspaceRef.current;
+    if (!wsId || !isAuthenticated) return;
+
+    const socket = socketRef.current;
+    if (socket?.connected) {
+      socket.emit("chat:read", { workspaceId: wsId });
+    } else {
+      void apiClient
+        .post(`/workspaces/${wsId}/chat/read`)
+        .catch(() => undefined);
+    }
+  }, [isAuthenticated]);
 
   const sendChatMessage = useCallback(
     async (targetWorkspaceId: string, rawPayload: SendChatMessagePayload) => {
@@ -630,6 +674,16 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const togglePinChatMessage = useCallback(
+    async (targetWorkspaceId: string, messageId: string, isPinned?: boolean) => {
+      return apiClient.patch<WorkspaceChatMessage>(
+        `/workspaces/${targetWorkspaceId}/chat/messages/${messageId}/pin`,
+        isPinned === undefined ? {} : { isPinned }
+      );
+    },
+    []
+  );
+
   const emitTyping = useCallback((targetWorkspaceId: string, isTyping: boolean) => {
     const socket = socketRef.current;
     if (!socket?.connected) return;
@@ -683,6 +737,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       navigateToNotification,
       sendChatMessage,
       deleteChatMessage,
+      togglePinChatMessage,
       emitTyping,
       subscribeChat,
       subscribeTyping,
@@ -704,6 +759,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       navigateToNotification,
       sendChatMessage,
       deleteChatMessage,
+      togglePinChatMessage,
       emitTyping,
       subscribeChat,
       subscribeTyping,

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useI18n, Locale } from "@/contexts/i18n-context";
+import { useI18n } from "@/contexts/i18n-context";
 import {
   DropdownMenu,
   DropdownMenuContent,

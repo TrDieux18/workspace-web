@@ -8,11 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  CalendarIcon,
   Loader2Icon,
-  RefreshCwIcon,
-  CheckCircle2Icon,
-  FlagIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/contexts/i18n-context";

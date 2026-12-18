@@ -23,7 +23,6 @@ import {
   Trash2Icon,
   ArrowUpIcon,
   ArrowDownIcon,
-  CheckCircle2Icon,
   Loader2Icon,
   Edit2Icon,
   AlertTriangleIcon,

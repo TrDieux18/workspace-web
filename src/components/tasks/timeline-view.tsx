@@ -10,12 +10,8 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CalendarIcon,
-  ClockIcon,
-  CheckCircle2Icon,
   Loader2Icon,
   AlertCircleIcon,
-  FilterIcon,
-  PlusIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/contexts/i18n-context";
@@ -23,9 +19,7 @@ import {
   addDays,
   subDays,
   startOfWeek,
-  eachDayOfInterval,
   format,
-  isSameDay,
   isToday,
   differenceInDays,
 } from "date-fns";

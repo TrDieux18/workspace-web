@@ -16,9 +16,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api-client";
+import { buildExamSchedulesIcs, downloadTextFile } from "@/lib/ics-export";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   CalendarCheck2Icon,
+  CalendarPlusIcon,
   DownloadIcon,
   FileSpreadsheetIcon,
   LinkIcon,
@@ -231,6 +233,27 @@ export default function ExamSchedulesPage() {
     }
   };
 
+  const handleExportIcs = () => {
+    if (items.length === 0) {
+      toast.info(
+        tr("Không có lịch thi nào để xuất.", "No exam schedules to export.")
+      );
+      return;
+    }
+    const ics = buildExamSchedulesIcs(items);
+    downloadTextFile(
+      "ptit-exam-schedules.ics",
+      ics,
+      "text/calendar;charset=utf-8"
+    );
+    toast.success(
+      tr(
+        `Đã xuất ${items.length} ca thi ra file .ics`,
+        `Exported ${items.length} exam sessions to .ics`
+      )
+    );
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / 20));
 
   return (
@@ -238,40 +261,53 @@ export default function ExamSchedulesPage() {
         <DashboardHeader
           breadcrumbs={[{ label: t("nav.examSchedules") }]}
           actions={
-            canManage ? (
-              <div className="flex items-center gap-2">
-                <a
-                  href="/api/gateway/exam-schedules/template"
-                  download="exam-schedule-template.xlsx"
-                >
-                  <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                    <DownloadIcon className="size-3.5" />
-                    <span className="hidden sm:inline">{tr("Mẫu Excel", "Excel Template")}</span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportIcs}
+                className="gap-1.5 text-xs"
+              >
+                <CalendarPlusIcon className="size-3.5 text-purple-600" />
+                <span className="hidden sm:inline">
+                  {tr("Xuất lịch (.ics)", "Export .ics")}
+                </span>
+              </Button>
+              {canManage && (
+                <>
+                  <a
+                    href="/api/gateway/exam-schedules/template"
+                    download="exam-schedule-template.xlsx"
+                  >
+                    <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                      <DownloadIcon className="size-3.5" />
+                      <span className="hidden sm:inline">{tr("Mẫu Excel", "Excel Template")}</span>
+                    </Button>
+                  </a>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setImportResult(null);
+                      setImportError(null);
+                      setImportOpen(true);
+                    }}
+                    className="gap-1.5 text-xs"
+                  >
+                    <FileSpreadsheetIcon className="size-3.5 text-emerald-600" />
+                    <span>Import</span>
                   </Button>
-                </a>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setImportResult(null);
-                    setImportError(null);
-                    setImportOpen(true);
-                  }}
-                  className="gap-1.5 text-xs"
-                >
-                  <FileSpreadsheetIcon className="size-3.5 text-emerald-600" />
-                  <span>Import</span>
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => setCreateOpen(true)}
-                  className="gap-1.5 text-xs bg-purple-600 hover:bg-purple-700 text-white"
-                >
-                  <PlusIcon className="size-3.5" />
-                  <span className="hidden sm:inline">{tr("Thêm lịch thi", "Add Schedule")}</span>
-                </Button>
-              </div>
-            ) : null
+                  <Button
+                    size="sm"
+                    onClick={() => setCreateOpen(true)}
+                    className="gap-1.5 text-xs bg-purple-600 hover:bg-purple-700 text-white"
+                  >
+                    <PlusIcon className="size-3.5" />
+                    <span className="hidden sm:inline">{tr("Thêm lịch thi", "Add Schedule")}</span>
+                  </Button>
+                </>
+              )}
+            </div>
           }
         />
 
