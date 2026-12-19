@@ -69,3 +69,6 @@ Desktop.ini
 *.log
 *.key
 secrets/
+
+.vercel
+.env*

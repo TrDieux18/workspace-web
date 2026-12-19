@@ -362,7 +362,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 
         let initialPendingTicket: string | null = initialTicket.ticket;
         const socket = io(`${initialTicket.wsUrl}/realtime`, {
-          transports: ["websocket", "polling"],
+          transports: ["websocket"],
           reconnection: true,
           reconnectionDelay: 1500,
           reconnectionDelayMax: 10000,
