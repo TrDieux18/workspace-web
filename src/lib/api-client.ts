@@ -11,6 +11,32 @@ export class ApiError extends Error {
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
+const GET_CACHE_TTL_MS = 10_000;
+const GET_CACHE_MAX_ENTRIES = 100;
+const getResponseCache = new Map<string, { data: unknown; expiresAt: number }>();
+const inflightGetRequests = new Map<string, Promise<unknown>>();
+
+/** Clears cached GET responses (all entries or those matching a URL prefix). */
+export function invalidateApiCache(prefix?: string): void {
+  if (!prefix) {
+    getResponseCache.clear();
+    return;
+  }
+  const normalized = prefix.startsWith("/") ? prefix : `/${prefix}`;
+  for (const key of getResponseCache.keys()) {
+    if (key.startsWith(normalized)) {
+      getResponseCache.delete(key);
+    }
+  }
+}
+
+function setGetCache(key: string, data: unknown): void {
+  if (getResponseCache.size >= GET_CACHE_MAX_ENTRIES) {
+    const oldest = getResponseCache.keys().next().value;
+    if (oldest) getResponseCache.delete(oldest);
+  }
+  getResponseCache.set(key, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+}
 
 async function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
@@ -30,6 +56,13 @@ async function request<T>(
   hasRetried = false
 ): Promise<T> {
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const method = (options.method || "GET").toUpperCase();
+
+  // Invalidate GET micro-cache immediately on any write mutation
+  if (method !== "GET") {
+    invalidateApiCache();
+  }
+
   const url = `/api/gateway${cleanEndpoint}`;
 
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
@@ -69,8 +102,12 @@ async function request<T>(
 }
 
 export const apiClient = {
-  get: <T>(endpoint: string, params?: Record<string, string | number | boolean | undefined>) => {
-    let url = endpoint;
+  get: <T>(
+    endpoint: string,
+    params?: Record<string, string | number | boolean | undefined>,
+    options?: { skipCache?: boolean }
+  ) => {
+    let url = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
     if (params) {
       const searchParams = new URLSearchParams();
       Object.entries(params).forEach(([key, value]) => {
@@ -83,7 +120,36 @@ export const apiClient = {
         url += (url.includes("?") ? "&" : "?") + queryString;
       }
     }
-    return request<T>(url, { method: "GET" });
+
+    const useCache =
+      !options?.skipCache &&
+      typeof process !== "undefined" &&
+      process.env.NODE_ENV !== "test";
+
+    if (useCache) {
+      const cached = getResponseCache.get(url);
+      if (cached && cached.expiresAt > Date.now()) {
+        return Promise.resolve(cached.data as T);
+      }
+      const existing = inflightGetRequests.get(url);
+      if (existing) {
+        return existing as Promise<T>;
+      }
+    }
+
+    const promise = request<T>(url, { method: "GET" })
+      .then((res) => {
+        if (useCache) setGetCache(url, res);
+        return res;
+      })
+      .finally(() => {
+        inflightGetRequests.delete(url);
+      });
+
+    if (useCache) {
+      inflightGetRequests.set(url, promise);
+    }
+    return promise;
   },
 
   post: <T>(endpoint: string, body?: unknown) => {

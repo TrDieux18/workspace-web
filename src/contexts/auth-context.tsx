@@ -72,7 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let isSubscribed = true;
     let meSettled = false;
 
-    const frameId = requestAnimationFrame(() => {
+    // Hydrate cached session via microtask (<0.1ms, no rAF frame stall) so workspaces & tasks load in parallel with /api/auth/me
+    queueMicrotask(() => {
       if (!meSettled && isSubscribed) {
         const cached = getCachedUser();
         if (cached) setUser(cached);
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (isSubscribed) {
           setUser(null);
           localStorage.removeItem("user");
+          localStorage.removeItem("cached_workspaces_v1");
         }
       })
       .finally(() => {
@@ -104,7 +106,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isSubscribed = false;
-      cancelAnimationFrame(frameId);
     };
   }, []);
 

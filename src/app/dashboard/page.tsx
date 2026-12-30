@@ -1,18 +1,42 @@
 "use client";
 
 import React, { useEffect, useState, Suspense } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { useI18n } from "@/contexts/i18n-context";
 import { KanbanBoard } from "@/components/tasks/kanban-board";
-import { TaskListView } from "@/components/tasks/task-list-view";
-import { CalendarView } from "@/components/tasks/calendar-view";
-import { TimelineView } from "@/components/tasks/timeline-view";
-import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
-import { CreateWorkspaceDialog } from "@/components/create-workspace-dialog";
-import { TaskDetailSheet } from "@/components/tasks/task-detail-sheet";
-import { CommandPalette } from "@/components/command-palette";
+import { invalidateApiCache } from "@/lib/api-client";
+
+const TaskListView = dynamic(
+  () => import("@/components/tasks/task-list-view").then((m) => m.TaskListView),
+  { ssr: false }
+);
+const CalendarView = dynamic(
+  () => import("@/components/tasks/calendar-view").then((m) => m.CalendarView),
+  { ssr: false }
+);
+const TimelineView = dynamic(
+  () => import("@/components/tasks/timeline-view").then((m) => m.TimelineView),
+  { ssr: false }
+);
+const CreateTaskDialog = dynamic(
+  () => import("@/components/tasks/create-task-dialog").then((m) => m.CreateTaskDialog),
+  { ssr: false }
+);
+const CreateWorkspaceDialog = dynamic(
+  () => import("@/components/create-workspace-dialog").then((m) => m.CreateWorkspaceDialog),
+  { ssr: false }
+);
+const TaskDetailSheet = dynamic(
+  () => import("@/components/tasks/task-detail-sheet").then((m) => m.TaskDetailSheet),
+  { ssr: false }
+);
+const CommandPalette = dynamic(
+  () => import("@/components/command-palette").then((m) => m.CommandPalette),
+  { ssr: false }
+);
 import { Activity } from "@/types/activity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,6 +108,7 @@ function DashboardContent() {
       if (detail?.workspaceId && detail.workspaceId !== activeWorkspaceId) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        invalidateApiCache("/activities");
         setRefreshTrigger((prev) => prev + 1);
       }, 400);
     };
@@ -100,6 +125,7 @@ function DashboardContent() {
   };
 
   const handleTaskCreated = () => {
+    invalidateApiCache("/activities");
     setRefreshTrigger((prev) => prev + 1);
   };
 
@@ -249,7 +275,10 @@ function DashboardContent() {
               router.replace(qs ? `/dashboard?${qs}` : "/dashboard");
             }
           }}
-          onTaskUpdated={() => setRefreshTrigger((prev) => prev + 1)}
+          onTaskUpdated={() => {
+            invalidateApiCache("/activities");
+            setRefreshTrigger((prev) => prev + 1);
+          }}
         />
 
         {/* Create Task Dialog */}

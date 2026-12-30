@@ -37,7 +37,6 @@ async function proxyRequest(request: NextRequest, { params }: { params: Promise<
       return new NextResponse(null, { status: 204 });
     }
 
-    const responseBuffer = await response.arrayBuffer();
     const responseHeaders = new Headers();
     responseHeaders.set(
       "Content-Type",
@@ -48,7 +47,8 @@ async function proxyRequest(request: NextRequest, { params }: { params: Promise<
       responseHeaders.set("Content-Disposition", contentDisposition);
     }
 
-    return new NextResponse(responseBuffer, {
+    // Stream upstream response directly without buffering full arrayBuffer in memory
+    return new NextResponse(response.body, {
       status: response.status,
       headers: responseHeaders,
     });
